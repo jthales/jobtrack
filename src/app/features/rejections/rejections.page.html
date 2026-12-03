@@ -1,0 +1,218 @@
+<div class="page">
+  <header class="page-header">
+    <div class="page-title">
+      <h1>Recusas e aprendizados</h1>
+      <span class="page-subtitle"
+        >Registre por que cada processo não seguiu, encontre os padrões e gere um relatório para
+        analisar com uma IA.</span
+      >
+    </div>
+  </header>
+
+  @if (store.status() === 'loading') {
+    <app-skeleton [count]="4" />
+  } @else if (!analysis().rejected) {
+    <div class="card">
+      <app-empty-state
+        icon="lightbulb"
+        title="Nenhuma recusa por enquanto"
+        description="Quando um processo for para “Reprovado”, o JobTrack pergunta o motivo. Com o tempo, esta página mostra onde os processos param e por quê."
+      >
+        <a class="btn" routerLink="/pipeline"><svg lucideIcon="square-kanban"></svg>Ver pipeline</a>
+      </app-empty-state>
+    </div>
+  } @else {
+    @let a = analysis();
+    <div class="kpis">
+      <app-kpi-card
+        label="Recusas"
+        [value]="a.rejected"
+        icon="circle-x"
+        color="#ef4444"
+        [hint]="a.rate + '% das ' + a.sent + ' candidaturas enviadas'"
+      />
+      <app-kpi-card
+        label="Com motivo registrado"
+        [value]="a.withReason + ' de ' + a.rejected"
+        icon="lightbulb"
+        color="#5b5bd6"
+        [hint]="a.withReason === a.rejected ? 'Tudo registrado' : 'Registre os que faltam abaixo'"
+      />
+      <app-kpi-card
+        label="Feedback recebido"
+        [value]="a.feedbackReceived"
+        icon="message-square-reply"
+        color="#22c55e"
+        hint="Retornos das empresas"
+      />
+      <app-kpi-card
+        label="Aguardando feedback"
+        [value]="a.feedbackPending"
+        icon="hourglass"
+        color="#f59e0b"
+        hint="Vale pedir aos contatos"
+      />
+    </div>
+
+    <div class="grid-2 mt-4">
+      <section class="card" aria-labelledby="stage-title">
+        <div class="card-header">
+          <h2 id="stage-title"><svg lucideIcon="funnel"></svg>Onde os processos param</h2>
+        </div>
+        <ul class="bars card-body">
+          @for (row of a.byStage; track row.key) {
+            <li>
+              <span class="bar-label">{{ row.label }}</span>
+              <span class="bar-track"
+                ><span
+                  class="bar-fill danger"
+                  [style.width.%]="percent(row.count, maxStage())"
+                ></span
+              ></span>
+              <span class="bar-value">{{ row.count }}</span>
+            </li>
+          }
+        </ul>
+      </section>
+
+      <section class="card" aria-labelledby="reason-title">
+        <div class="card-header">
+          <h2 id="reason-title"><svg lucideIcon="target"></svg>Motivos mais comuns</h2>
+        </div>
+        @if (a.byReason.length) {
+          <ul class="bars card-body">
+            @for (row of a.byReason; track row.key) {
+              <li>
+                <span class="bar-label">{{ row.label }}</span>
+                <span class="bar-track"
+                  ><span class="bar-fill" [style.width.%]="percent(row.count, maxReason())"></span
+                ></span>
+                <span class="bar-value">{{ row.count }}</span>
+              </li>
+            }
+          </ul>
+        } @else {
+          <app-empty-state
+            icon="target"
+            [compact]="true"
+            title="Nenhum motivo registrado ainda"
+            description="Use “Registrar motivo” nas recusas abaixo."
+          />
+        }
+      </section>
+    </div>
+
+    <section class="card mt-4" aria-labelledby="list-title">
+      <div class="card-header">
+        <h2 id="list-title">
+          <svg lucideIcon="circle-x"></svg>Recusas <span class="counter">{{ a.rejected }}</span>
+        </h2>
+      </div>
+      <ul class="list">
+        @for (entry of a.entries; track entry.app.id) {
+          <li class="list-item rejection-item">
+            <div class="list-item-main">
+              <a class="title row-link" [routerLink]="['/applications', entry.app.id]">{{
+                entry.app.jobTitle
+              }}</a>
+              <span class="meta">
+                <span>{{ entry.companyName }}</span>
+                <span
+                  >· parou em <strong>{{ stage(entry.stoppedAt) }}</strong></span
+                >
+                @if (entry.rejectedOn) {
+                  <span>· {{ entry.rejectedOn | appDate }}</span>
+                }
+              </span>
+              <div class="row row-wrap mt-2">
+                @if (entry.app.rejection; as rejection) {
+                  <span
+                    class="badge"
+                    [style.--badge-color]="feedbackMeta[rejection.feedbackStatus].color"
+                    >{{ feedbackMeta[rejection.feedbackStatus].label }}</span
+                  >
+                  @for (reason of rejection.reasons; track reason) {
+                    <span class="tag">{{ reasonLabel(reason) }}</span>
+                  }
+                } @else {
+                  <span class="badge badge-neutral">Motivo não registrado</span>
+                }
+              </div>
+              @if (entry.app.rejection?.feedback; as feedback) {
+                <blockquote class="pre-wrap">{{ feedback }}</blockquote>
+              }
+              @if (entry.app.rejection?.lessons; as lessons) {
+                <p class="lessons pre-wrap"><strong>Minha análise:</strong> {{ lessons }}</p>
+              }
+            </div>
+            <div class="item-actions">
+              <button type="button" class="btn btn-sm" (click)="register(entry.app.id)">
+                <svg lucideIcon="pencil"></svg
+                >{{ entry.app.rejection ? 'Editar' : 'Registrar motivo' }}
+              </button>
+              @if (
+                hasContacts(entry.app.id) &&
+                (!entry.app.rejection || entry.app.rejection.feedbackStatus === 'pending')
+              ) {
+                <button type="button" class="btn btn-sm" (click)="askFeedback(entry.app.id)">
+                  <svg lucideIcon="message-circle-question-mark"></svg>Pedir feedback
+                </button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section class="card mt-4" aria-labelledby="ai-title">
+      <div class="card-header">
+        <h2 id="ai-title"><svg lucideIcon="sparkles"></svg>Relatório para analisar com IA</h2>
+      </div>
+      <div class="card-body stack">
+        <div class="callout">
+          <svg lucideIcon="shield-check"></svg>
+          <span>
+            Copie o relatório e cole no assistente de IA que você usa: ele já traz as instruções
+            para a IA encontrar padrões e montar um plano de melhoria.
+            <strong>Nada é enviado automaticamente.</strong> Nomes e contatos de recrutadores nunca
+            entram no relatório — mas ele inclui suas anotações, então revise antes de colar.
+          </span>
+        </div>
+        <div class="row row-wrap options">
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="hideCompanies()"
+              (change)="toggle($event, 'hideCompanies')"
+            />
+            Ocultar nomes das empresas
+          </label>
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="includeAdvanced()"
+              (change)="toggle($event, 'includeAdvanced')"
+            />
+            Incluir processos que avançaram (para comparação)
+          </label>
+        </div>
+        <label for="ai-report" class="sr-only">Prévia do relatório</label>
+        <textarea
+          id="ai-report"
+          class="textarea report"
+          readonly
+          rows="16"
+          [value]="report()"
+        ></textarea>
+        <div class="row row-wrap">
+          <button type="button" class="btn btn-primary" (click)="copyReport()">
+            <svg lucideIcon="copy"></svg>Copiar relatório
+          </button>
+          <button type="button" class="btn" (click)="downloadReport()">
+            <svg lucideIcon="download"></svg>Baixar .md
+          </button>
+        </div>
+      </div>
+    </section>
+  }
+</div>

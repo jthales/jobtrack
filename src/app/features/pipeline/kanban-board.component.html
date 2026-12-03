@@ -1,0 +1,84 @@
+<div class="board" cdkDropListGroup role="list" aria-label="Pipeline de recrutamento">
+  @for (column of columns(); track column.meta.value) {
+    <section
+      class="column"
+      role="listitem"
+      [attr.aria-label]="column.meta.label + ': ' + column.cards.length + ' candidatura(s)'"
+      [style.--col-color]="column.meta.color"
+    >
+      <header class="column-header">
+        <span class="col-dot"></span>
+        <h2 class="truncate">{{ column.meta.label }}</h2>
+        <span class="counter">{{ column.cards.length }}</span>
+      </header>
+
+      <div
+        class="column-body"
+        cdkDropList
+        [cdkDropListData]="column.meta.value"
+        (cdkDropListDropped)="drop($event)"
+        [id]="'col-' + column.meta.value"
+      >
+        @for (app of column.cards; track app.id) {
+          <article
+            class="kcard"
+            cdkDrag
+            [cdkDragData]="app"
+            [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
+            tabindex="0"
+            role="button"
+            [attr.aria-label]="
+              store.companyName(app.companyId) + ', ' + app.jobTitle + '. Enter para abrir.'
+            "
+            (click)="open(app)"
+            (keydown.enter)="onKey($event, app)"
+          >
+            <div class="kcard-top">
+              <span class="company truncate">{{ store.companyName(app.companyId) }}</span>
+              <app-priority [priority]="app.priority" />
+              <app-application-actions-menu [application]="app" />
+            </div>
+            <h3 class="job">{{ app.jobTitle }}</h3>
+            <div class="kcard-meta">
+              @if (app.appliedAt) {
+                <span class="meta-item" title="Data da candidatura"
+                  ><svg lucideIcon="send"></svg>{{ app.appliedAt | appDate: 'short' }}</span
+                >
+              }
+              @if (needsContact(app)) {
+                <span
+                  class="meta-item no-contact"
+                  title="Nenhum contato cadastrado — busque um Talent Acquisition / recrutador no LinkedIn"
+                  ><svg lucideIcon="user-round-search"></svg>Sem contato</span
+                >
+              } @else {
+                <span class="meta-item" title="Contatos vinculados"
+                  ><svg lucideIcon="users"></svg>{{ contactsCount(app) }}</span
+                >
+              }
+              @if (isStale(app)) {
+                <span
+                  class="meta-item stale"
+                  [title]="'Sem atualização há ' + staleDays(app) + ' dias'"
+                  ><svg lucideIcon="hourglass"></svg>{{ staleDays(app) }}d</span
+                >
+              }
+              @if (app.archived) {
+                <span class="meta-item"><svg lucideIcon="archive"></svg>Arquivada</span>
+              }
+            </div>
+            @if (nextFollowUp(app); as date) {
+              <div class="follow" [class]="'follow follow-' + followUpState(date)">
+                <svg lucideIcon="bell-ring"></svg>
+                Follow-up {{ date | relativeDate: clock.today() }}
+              </div>
+            }
+            <div class="kcard-placeholder" *cdkDragPlaceholder></div>
+          </article>
+        } @empty {
+          <div class="column-empty">Arraste candidaturas para cá</div>
+        }
+      </div>
+    </section>
+  }
+</div>

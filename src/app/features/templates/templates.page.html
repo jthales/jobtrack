@@ -1,0 +1,222 @@
+<div class="page">
+  <header class="page-header">
+    <div class="page-title">
+      <h1>Modelos de mensagem</h1>
+      <span class="page-subtitle"
+        >Textos reutilizáveis em português e inglês com variáveis dinâmicas.</span
+      >
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn" (click)="restoreDefaults()">
+        <svg lucideIcon="rotate-ccw"></svg><span class="hide-mobile">Restaurar padrões</span>
+      </button>
+      <button type="button" class="btn btn-primary" (click)="trySelect(null)">
+        <svg lucideIcon="plus"></svg>Novo modelo
+      </button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="card list-panel" aria-label="Lista de modelos">
+      <div class="list-head">
+        <label for="lang-filter" class="sr-only">Idioma</label>
+        <select
+          id="lang-filter"
+          class="select select-sm"
+          [value]="language()"
+          (change)="setLanguageFilter($event)"
+        >
+          <option value="all">Todos os idiomas</option>
+          @for (l of languageOptions; track l.value) {
+            <option [value]="l.value">{{ l.label }}</option>
+          }
+        </select>
+      </div>
+      @for (group of groups(); track group.value) {
+        <div class="group">
+          <h2 class="group-title"><svg [lucideIcon]="group.icon"></svg>{{ group.label }}</h2>
+          @for (t of group.templates; track t.id) {
+            <button
+              type="button"
+              class="tpl"
+              [class.active]="selectedId() === t.id"
+              (click)="trySelect(t)"
+              [attr.aria-current]="selectedId() === t.id"
+            >
+              <span class="truncate grow">{{ t.name }}</span>
+              <span class="lang">{{ t.language.toUpperCase() }}</span>
+            </button>
+          }
+        </div>
+      } @empty {
+        <app-empty-state
+          icon="message-square-text"
+          [compact]="true"
+          title="Nenhum modelo"
+          description="Crie um modelo ou restaure os padrões."
+        />
+      }
+    </aside>
+
+    <section class="card editor" aria-labelledby="editor-title">
+      @if (selectedId()) {
+        <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+          <div class="card-header">
+            <h2 id="editor-title">
+              <svg [lucideIcon]="categoryIcon(form.controls.category.value)"></svg>
+              {{ selectedId() === 'new' ? 'Novo modelo' : 'Editar modelo' }}
+              @if (selected()?.isDefault) {
+                <span class="badge badge-neutral">Padrão</span>
+              }
+            </h2>
+            <div class="row">
+              @if (selected()) {
+                <button
+                  type="button"
+                  class="btn btn-sm btn-ghost btn-icon"
+                  (click)="remove()"
+                  aria-label="Excluir modelo"
+                  title="Excluir"
+                >
+                  <svg lucideIcon="trash"></svg>
+                </button>
+              }
+              <button
+                type="submit"
+                class="btn btn-sm btn-primary"
+                [disabled]="form.pristine && selectedId() !== 'new'"
+              >
+                <svg lucideIcon="check"></svg>Salvar
+              </button>
+            </div>
+          </div>
+          <div class="card-body stack">
+            <div class="form-grid form-grid-3">
+              <div class="field">
+                <label for="t-name">Nome</label>
+                <input id="t-name" class="input" formControlName="name" />
+                <app-field-error [control]="form.controls.name" />
+              </div>
+              <div class="field">
+                <label for="t-category">Categoria</label>
+                <select id="t-category" class="select" formControlName="category">
+                  @for (c of categoryOptions; track c.value) {
+                    <option [value]="c.value">{{ c.label }}</option>
+                  }
+                </select>
+              </div>
+              <div class="field">
+                <label for="t-lang">Idioma</label>
+                <select id="t-lang" class="select" formControlName="language">
+                  @for (l of languageOptions; track l.value) {
+                    <option [value]="l.value">{{ l.label }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="row row-between">
+                <label for="t-body">Texto</label>
+                <span class="text-xs text-muted">Clique para inserir uma variável:</span>
+              </div>
+              <div class="var-group">
+                <span class="var-group-label">Da vaga e do contato</span>
+                <div class="chip-row vars">
+                  @for (v of contextVariables; track v) {
+                    <button
+                      type="button"
+                      class="chip"
+                      (click)="insertVariable(v)"
+                      [title]="variableLabels[v]"
+                    >
+                      <code>{{ placeholder(v) }}</code>
+                    </button>
+                  }
+                </div>
+              </div>
+              <div class="var-group">
+                <span class="var-group-label">Do <a routerLink="/profile">seu perfil</a></span>
+                <div class="chip-row vars">
+                  @for (v of profileVariableKeys; track v) {
+                    <button
+                      type="button"
+                      class="chip"
+                      (click)="insertVariable(v)"
+                      [title]="variableLabels[v]"
+                    >
+                      <code>{{ placeholder(v) }}</code>
+                    </button>
+                  }
+                </div>
+              </div>
+              <span class="hint"
+                >Parágrafos com dados do perfil ou com <code>{{ skillsToken }}</code> saem da
+                mensagem quando o dado está vazio — o texto continua fazendo sentido.</span
+              >
+              <textarea
+                id="t-body"
+                #body
+                class="textarea body"
+                formControlName="body"
+                rows="8"
+              ></textarea>
+              <app-field-error [control]="form.controls.body" />
+            </div>
+
+            <div class="preview">
+              <div class="row row-between">
+                <span class="field-label">Prévia com uma vaga de exemplo e o seu perfil</span>
+                <div class="row">
+                  <span class="char-counter" [class.over]="isLinkedIn() && length() > limit"
+                    >{{ length() }}{{ isLinkedIn() ? ' / ' + limit : '' }} caracteres</span
+                  >
+                  <button type="button" class="btn btn-sm btn-ghost" (click)="copyPreview()">
+                    <svg lucideIcon="copy"></svg>Copiar
+                  </button>
+                </div>
+              </div>
+              <p
+                class="preview-text pre-wrap"
+                [textContent]="preview() || 'O texto renderizado aparece aqui.'"
+              ></p>
+              @if (usesProfile() && !profileReady()) {
+                <div class="callout">
+                  <svg lucideIcon="id-card"></svg>
+                  <span
+                    >Seu perfil em <strong>{{ previewLanguageLabel() }}</strong> está incompleto,
+                    por isso a prévia sai sem a sua apresentação.
+                    <a routerLink="/profile">Completar meu perfil</a></span
+                  >
+                </div>
+              }
+              @if (isLinkedIn() && length() > limit) {
+                <div class="callout callout-danger" role="alert">
+                  <svg lucideIcon="triangle-exclamation-point"></svg>
+                  <span
+                    >Convites do LinkedIn aceitam até <strong>{{ limit }} caracteres</strong> (com
+                    os dados de exemplo este texto tem {{ length() }}).</span
+                  >
+                </div>
+              }
+            </div>
+
+            @if (selected()) {
+              <div class="row">
+                <button type="button" class="btn" (click)="use()">
+                  <svg lucideIcon="send"></svg>Usar com um contato
+                </button>
+              </div>
+            }
+          </div>
+        </form>
+      } @else {
+        <app-empty-state
+          icon="message-square-text"
+          title="Selecione um modelo"
+          description="Ou crie um novo para começar."
+        />
+      }
+    </section>
+  </div>
+</div>

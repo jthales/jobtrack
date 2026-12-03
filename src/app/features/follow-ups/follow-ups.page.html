@@ -1,0 +1,235 @@
+<div class="page">
+  <header class="page-header">
+    <div class="page-title">
+      <h1>Follow-ups</h1>
+      <span class="page-subtitle"
+        >Lembretes para acompanhar recrutadores e processos. Nada é enviado automaticamente.</span
+      >
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn" (click)="recordInteraction()">
+        <svg lucideIcon="message-square-reply"></svg>Registrar interação
+      </button>
+      <button type="button" class="btn btn-primary" (click)="newFollowUp()">
+        <svg lucideIcon="calendar-plus"></svg>Agendar follow-up
+      </button>
+    </div>
+  </header>
+
+  @if (store.status() === 'loading') {
+    <app-skeleton [count]="5" />
+  } @else {
+    <div class="summary">
+      @for (t of tabs().slice(1); track t.id) {
+        <button
+          type="button"
+          class="card sum"
+          [class.active]="tab() === t.id"
+          (click)="tab.set(t.id)"
+          [style.--s-color]="t.color"
+        >
+          <span class="sum-label">{{ t.label }}</span>
+          <span class="sum-value">{{ t.count }}</span>
+        </button>
+      }
+    </div>
+
+    <div class="layout">
+      <section class="card">
+        <div class="tabs list-tabs" role="tablist" aria-label="Filtrar follow-ups">
+          @for (t of tabs(); track t.id) {
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="tab() === t.id"
+              (click)="tab.set(t.id)"
+            >
+              {{ t.label }} <span class="counter">{{ t.count }}</span>
+            </button>
+          }
+        </div>
+        <div class="search-row">
+          <div class="input-icon">
+            <svg lucideIcon="search"></svg>
+            <input
+              class="input input-sm"
+              type="search"
+              placeholder="Buscar por contato, vaga ou empresa"
+              aria-label="Buscar follow-ups"
+              [value]="query()"
+              (input)="query.set(text($event))"
+            />
+          </div>
+        </div>
+
+        @if (items().length) {
+          <ul class="list" role="tabpanel">
+            @for (v of items(); track v.followUp.id) {
+              <li class="list-item fu" [class.done]="v.state === 'done'">
+                <span
+                  class="state"
+                  [style.--s-color]="stateMeta[v.state].color"
+                  [title]="stateMeta[v.state].label"
+                >
+                  <svg [lucideIcon]="stateMeta[v.state].icon"></svg>
+                </span>
+                <div class="list-item-main">
+                  <span class="title">
+                    @if (v.contact) {
+                      <a class="row-link" [routerLink]="['/contacts', v.contact.id]">{{
+                        title(v)
+                      }}</a>
+                    } @else if (v.application) {
+                      <a class="row-link" [routerLink]="['/applications', v.application.id]">{{
+                        title(v)
+                      }}</a>
+                    } @else {
+                      {{ title(v) }}
+                    }
+                  </span>
+                  <span class="meta">
+                    <span class="fw-500" [style.color]="stateMeta[v.state].color">{{
+                      stateMeta[v.state].label
+                    }}</span>
+                    <span
+                      >{{ v.followUp.dueDate | appDate }} ({{
+                        v.followUp.dueDate | relativeDate: clock.today()
+                      }})</span
+                    >
+                    @if (subtitle(v)) {
+                      @if (v.application) {
+                        <a [routerLink]="['/applications', v.application.id]">{{ subtitle(v) }}</a>
+                      } @else {
+                        <span>{{ subtitle(v) }}</span>
+                      }
+                    }
+                  </span>
+                  @if (v.followUp.note) {
+                    <span class="note">{{ v.followUp.note }}</span>
+                  }
+                </div>
+                <div class="fu-actions">
+                  @if (v.state !== 'done') {
+                    <button type="button" class="btn btn-sm btn-primary" (click)="complete(v)">
+                      <svg lucideIcon="check"></svg
+                      ><span class="hide-mobile">Marcar como realizado</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      [cdkMenuTriggerFor]="snoozeMenu"
+                      [cdkMenuTriggerData]="{ $implicit: v }"
+                      aria-label="Adiar follow-up"
+                    >
+                      <svg lucideIcon="clock"></svg><span class="hide-mobile">Adiar</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-ghost btn-icon"
+                      (click)="edit(v)"
+                      aria-label="Editar follow-up"
+                      title="Editar"
+                    >
+                      <svg lucideIcon="pencil"></svg>
+                    </button>
+                  } @else {
+                    <button type="button" class="btn btn-sm btn-ghost" (click)="reopen(v)">
+                      <svg lucideIcon="rotate-ccw"></svg>Reabrir
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-ghost btn-icon"
+                    (click)="remove(v)"
+                    aria-label="Excluir follow-up"
+                    title="Excluir"
+                  >
+                    <svg lucideIcon="trash"></svg>
+                  </button>
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <app-empty-state
+            [icon]="tab() === 'done' ? 'circle-check' : 'calendar-check'"
+            [compact]="true"
+            [title]="
+              tab() === 'done' ? 'Nenhum follow-up concluído ainda' : 'Nenhum follow-up por aqui'
+            "
+            [description]="
+              tab() === 'overdue'
+                ? 'Ótimo! Você está em dia.'
+                : 'Agende lembretes para acompanhar recrutadores e processos.'
+            "
+          >
+            @if (tab() !== 'done') {
+              <button type="button" class="btn btn-sm" (click)="newFollowUp()">
+                <svg lucideIcon="calendar-plus"></svg>Agendar follow-up
+              </button>
+            }
+          </app-empty-state>
+        }
+      </section>
+
+      <aside class="card suggestions" aria-labelledby="sugg-title">
+        <div class="card-header">
+          <h2 id="sugg-title"><svg lucideIcon="sparkles"></svg>Sugestões</h2>
+        </div>
+        <p class="hint">
+          Contatos aguardando retorno, sem follow-up agendado. Intervalos:
+          {{ store.settings().followUpIntervals.join(', ') }} dias.
+        </p>
+        @if (suggestions().length) {
+          <ul class="list">
+            @for (s of suggestions(); track s.contact.id) {
+              <li class="list-item">
+                <app-avatar [name]="s.contact.fullName" [size]="28" />
+                <div class="list-item-main">
+                  <a class="title row-link" [routerLink]="['/contacts', s.contact.id]">{{
+                    s.contact.fullName
+                  }}</a>
+                  <span class="meta">{{ s.reason }} · {{ s.daysSinceLastInteraction }} dias</span>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-icon btn-sm"
+                  (click)="messageFor(s)"
+                  aria-label="Escrever mensagem"
+                  title="Escrever mensagem"
+                >
+                  <svg lucideIcon="message-square-text"></svg>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-icon"
+                  (click)="scheduleFor(s)"
+                  aria-label="Agendar follow-up"
+                  title="Agendar"
+                >
+                  <svg lucideIcon="calendar-plus"></svg>
+                </button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <app-empty-state icon="sparkles" [compact]="true" title="Sem sugestões no momento" />
+        }
+      </aside>
+    </div>
+  }
+</div>
+
+<ng-template #snoozeMenu let-v>
+  <div class="menu" cdkMenu>
+    <div class="menu-label">Adiar para</div>
+    <button type="button" class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="snooze(v, 1)">
+      <svg lucideIcon="clock"></svg>Amanhã
+    </button>
+    @for (days of store.settings().followUpIntervals; track days) {
+      <button type="button" class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="snooze(v, days)">
+        <svg lucideIcon="clock"></svg>Daqui a {{ days }} dias
+      </button>
+    }
+  </div>
+</ng-template>

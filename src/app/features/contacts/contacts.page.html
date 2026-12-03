@@ -1,0 +1,185 @@
+<div class="page">
+  <header class="page-header">
+    <div class="page-title">
+      <h1>Contatos</h1>
+      <span class="page-subtitle"
+        >Recrutadores, gestores e indicações — reutilizáveis em várias candidaturas.</span
+      >
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn btn-primary" (click)="newContact()">
+        <svg lucideIcon="user-plus"></svg>Novo contato
+      </button>
+    </div>
+  </header>
+
+  @if (store.status() === 'loading') {
+    <app-skeleton [count]="5" />
+  } @else if (!store.contacts().length) {
+    <div class="card">
+      <app-empty-state
+        icon="users"
+        title="Nenhum contato cadastrado"
+        description="Registre os recrutadores com quem você conversa, vincule-os às candidaturas e acompanhe cada interação."
+      >
+        <button type="button" class="btn btn-primary" (click)="newContact()">
+          <svg lucideIcon="user-plus"></svg>Adicionar contato
+        </button>
+      </app-empty-state>
+    </div>
+  } @else {
+    <div class="toolbar">
+      <div class="input-icon toolbar-search">
+        <svg lucideIcon="search"></svg>
+        <input
+          class="input"
+          type="search"
+          placeholder="Nome, empresa, cargo, e-mail ou país"
+          aria-label="Buscar contatos"
+          [value]="query()"
+          (input)="query.set(text($event))"
+        />
+      </div>
+      <div class="filters">
+        <select
+          class="select"
+          aria-label="Tipo de contato"
+          [value]="type()"
+          (change)="setType($event)"
+        >
+          <option value="">Todos os tipos</option>
+          @for (o of typeOptions; track o.value) {
+            <option [value]="o.value">{{ o.label }}</option>
+          }
+        </select>
+        <select
+          class="select"
+          aria-label="Status do relacionamento"
+          [value]="relationship()"
+          (change)="setRelationship($event)"
+        >
+          <option value="">Todos os status</option>
+          @for (o of relationshipOptions; track o.value) {
+            <option [value]="o.value">{{ o.label }}</option>
+          }
+        </select>
+        <select
+          class="select"
+          aria-label="Empresa"
+          [value]="company()"
+          (change)="company.set(text($event))"
+        >
+          <option value="">Todas as empresas</option>
+          @for (c of companies(); track c) {
+            <option [value]="c">{{ c }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <p class="text-sm text-muted mb-3" aria-live="polite">
+      {{ results().length }} de {{ store.contacts().length }} contato(s)
+    </p>
+
+    @if (!results().length) {
+      <div class="card">
+        <app-empty-state
+          icon="search"
+          [compact]="true"
+          title="Nenhum contato encontrado"
+          description="Ajuste a busca ou os filtros."
+        />
+      </div>
+    } @else {
+      <div class="table-wrap hide-mobile">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">Nome</th>
+              <th scope="col">Empresa</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Relacionamento</th>
+              <th scope="col">Última interação</th>
+              <th scope="col">Candidaturas</th>
+              <th scope="col">Próx. follow-up</th>
+              <th scope="col"><span class="sr-only">Ações</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of results(); track c.id) {
+              <tr>
+                <td>
+                  <div class="name-cell">
+                    <app-avatar [name]="c.fullName" [size]="30" />
+                    <div class="truncate">
+                      <a class="row-link" [routerLink]="['/contacts', c.id]">{{ c.fullName }}</a>
+                      <span class="sub truncate">{{ c.jobTitle || '—' }}</span>
+                    </div>
+                  </div>
+                </td>
+                <td>{{ store.companyName(c.companyId) || '—' }}</td>
+                <td class="nowrap">{{ typeLabel(c) }}</td>
+                <td>
+                  <span
+                    class="badge"
+                    [style.--badge-color]="relationshipMeta[c.relationshipStatus].color"
+                    >{{ relationshipMeta[c.relationshipStatus].label }}</span
+                  >
+                </td>
+                <td class="nowrap">{{ c.lastInteractionAt | relativeDate: clock.today() }}</td>
+                <td>{{ appsCount(c) }}</td>
+                <td class="nowrap">
+                  @if (nextFollowUpByContact().get(c.id); as date) {
+                    <span>{{ date | relativeDate: clock.today() }}</span>
+                  } @else {
+                    <span class="text-muted">—</span>
+                  }
+                </td>
+                <td class="cell-actions">
+                  <app-contact-links [contact]="c" />
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-icon btn-sm"
+                    (click)="interact(c)"
+                    title="Registrar interação"
+                    [attr.aria-label]="'Registrar interação com ' + c.fullName"
+                  >
+                    <svg lucideIcon="message-square-reply"></svg>
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <ul class="mobile-list show-mobile">
+        @for (c of results(); track c.id) {
+          <li class="card m-card">
+            <div class="row">
+              <app-avatar [name]="c.fullName" [size]="34" />
+              <div class="grow">
+                <a class="row-link fw-600" [routerLink]="['/contacts', c.id]">{{ c.fullName }}</a>
+                <div class="text-xs text-muted truncate">
+                  {{ c.jobTitle
+                  }}{{
+                    store.companyName(c.companyId) ? ' · ' + store.companyName(c.companyId) : ''
+                  }}
+                </div>
+              </div>
+              <app-contact-links [contact]="c" />
+            </div>
+            <div class="row row-wrap text-xs text-muted">
+              <span
+                class="badge"
+                [style.--badge-color]="relationshipMeta[c.relationshipStatus].color"
+                >{{ relationshipMeta[c.relationshipStatus].label }}</span
+              >
+              <span>Última interação: {{ c.lastInteractionAt | relativeDate: clock.today() }}</span>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  }
+</div>

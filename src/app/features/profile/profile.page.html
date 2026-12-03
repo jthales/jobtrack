@@ -1,0 +1,235 @@
+<div class="page profile">
+  <header class="page-header">
+    <div class="page-title">
+      <h1>Meu perfil profissional</h1>
+      <span class="page-subtitle"
+        >O que o recrutador precisa saber sobre você. Esses textos completam os modelos de mensagem
+        — escreva uma vez e use em todas as candidaturas.</span
+      >
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn" (click)="pickFile()">
+        <svg lucideIcon="upload"></svg>Importar perfil
+      </button>
+      <button
+        type="button"
+        class="btn"
+        (click)="exportProfile()"
+        [disabled]="form.dirty"
+        [title]="
+          form.dirty ? 'Salve as alterações antes de exportar' : 'Baixar jobtrack-perfil.json'
+        "
+      >
+        <svg lucideIcon="download"></svg>Exportar perfil
+      </button>
+      <input
+        #fileInput
+        type="file"
+        accept=".json,application/json"
+        class="sr-only"
+        tabindex="-1"
+        aria-hidden="true"
+        (change)="onFile($event)"
+      />
+    </div>
+  </header>
+
+  <div class="layout">
+    <form [formGroup]="form" (ngSubmit)="save()" novalidate class="stack">
+      <section class="card" aria-labelledby="basics-title">
+        <div class="card-header">
+          <h2 id="basics-title"><svg lucideIcon="id-card"></svg>Dados básicos</h2>
+        </div>
+        <div class="card-body form-grid">
+          <div class="field">
+            <label for="p-name">Seu nome</label>
+            <input
+              id="p-name"
+              class="input"
+              formControlName="candidateName"
+              autocomplete="name"
+              placeholder="Ex.: Ana Souza"
+            />
+            <app-field-error [control]="form.controls.candidateName" />
+          </div>
+          <div class="field">
+            <label for="p-portfolio">Portfólio ou site</label>
+            <input
+              id="p-portfolio"
+              class="input"
+              formControlName="portfolioUrl"
+              inputmode="url"
+              placeholder="https://..."
+            />
+            <span class="hint">Entra na primeira mensagem e no envio de currículo.</span>
+            <app-field-error [control]="form.controls.portfolioUrl" />
+          </div>
+          <div class="field span-2">
+            <label for="p-skills">Principais tecnologias</label>
+            <input
+              id="p-skills"
+              class="input"
+              formControlName="skills"
+              placeholder="Angular, React, TypeScript, .NET, AWS..."
+            />
+            <span class="hint"
+              >Separe por vírgula ({{ skillCount() }} informadas). O app cruza com a stack de cada
+              vaga e cita nas mensagens <strong>só as tecnologias em comum</strong>.</span
+            >
+            <app-field-error [control]="form.controls.skills" />
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="pitch-title">
+        <div class="card-header">
+          <h2 id="pitch-title">
+            <svg lucideIcon="message-square-text"></svg>Como você se apresenta
+          </h2>
+          <div class="btn-group" role="group" aria-label="Idioma dos textos">
+            @for (l of languages; track l.value) {
+              <button
+                type="button"
+                [attr.aria-pressed]="language() === l.value"
+                (click)="setLanguage(l.value)"
+              >
+                {{ l.label }}
+                <span
+                  class="ready-dot"
+                  [class.ok]="ready()[l.value]"
+                  [title]="ready()[l.value] ? 'Pronto' : 'Incompleto'"
+                ></span>
+              </button>
+            }
+          </div>
+        </div>
+        @for (l of languages; track l.value) {
+          @if (language() === l.value) {
+            <div class="card-body stack" [formGroupName]="l.value">
+              @if (!ready()[l.value]) {
+                <div class="callout">
+                  <svg lucideIcon="info"></svg>
+                  <span
+                    >Preencha pelo menos a apresentação e o resumo em {{ l.label }}. Enquanto isso,
+                    as mensagens nesse idioma saem sem essas partes.</span
+                  >
+                </div>
+              }
+              <div class="field">
+                <div class="row row-between">
+                  <label for="p-pitch">Apresentação curta</label>
+                  <span class="char-counter" [class.over]="pitchLength() > pitchTarget"
+                    >{{ pitchLength() }} / {{ pitchTarget }}</span
+                  >
+                </div>
+                <textarea
+                  id="p-pitch"
+                  class="textarea"
+                  formControlName="pitch"
+                  rows="2"
+                  [placeholder]="
+                    l.value === 'pt'
+                      ? 'Ex.: Sou desenvolvedora front-end sênior com 8 anos de experiência em Angular e TypeScript.'
+                      : 'E.g.: I\'m a senior front-end developer with 8 years of experience in Angular and TypeScript.'
+                  "
+                ></textarea>
+                <span class="hint"
+                  >Uma frase: cargo, anos de experiência, stack e onde atuou. Vai no convite do
+                  LinkedIn e nos follow-ups — até {{ pitchTarget }} caracteres para o convite caber
+                  no limite de {{ inviteLimit }}.</span
+                >
+                <app-field-error [control]="textControls(l.value).pitch" />
+              </div>
+              <div class="field">
+                <label for="p-summary">Resumo da trajetória</label>
+                <textarea
+                  id="p-summary"
+                  class="textarea"
+                  formControlName="summary"
+                  rows="4"
+                  [placeholder]="
+                    l.value === 'pt'
+                      ? 'Duas ou três frases: onde trabalhou, o que construiu e um resultado.'
+                      : 'Two or three sentences: where you worked, what you built and one result.'
+                  "
+                ></textarea>
+                <span class="hint"
+                  >Dá contexto ao recrutador na primeira mensagem. Prefira fatos e números a
+                  adjetivos.</span
+                >
+                <app-field-error [control]="textControls(l.value).summary" />
+              </div>
+              <div class="field">
+                <label for="p-highlights">Resultados de destaque</label>
+                <textarea
+                  id="p-highlights"
+                  class="textarea"
+                  formControlName="highlights"
+                  rows="6"
+                  [placeholder]="
+                    l.value === 'pt'
+                      ? 'Um por linha. Ex.: Reduzi o tempo de resposta em 40% migrando o legado para Angular.'
+                      : 'One per line. E.g.: Cut response times by 40% by migrating the legacy app to Angular.'
+                  "
+                ></textarea>
+                <span class="hint"
+                  >Um por linha — entram como lista no envio de currículo. Contexto + ação +
+                  resultado medido.</span
+                >
+                <app-field-error [control]="textControls(l.value).highlights" />
+              </div>
+            </div>
+          }
+        }
+      </section>
+
+      <div class="save-bar" [class.visible]="form.dirty">
+        <span class="text-sm text-muted">Alterações não salvas</span>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" (click)="discard()">Descartar</button>
+        <button type="submit" class="btn btn-primary">
+          <svg lucideIcon="check"></svg>Salvar perfil
+        </button>
+      </div>
+    </form>
+
+    <aside class="card preview-card" aria-labelledby="preview-title">
+      <div class="card-header">
+        <h2 id="preview-title"><svg lucideIcon="eye"></svg>Como o recrutador lê</h2>
+      </div>
+      <div class="card-body stack">
+        <div class="field">
+          <label for="p-preview">Mensagem</label>
+          <select id="p-preview" class="select" (change)="setPreview($event)">
+            @for (option of previewOptions; track option.value) {
+              <option [value]="option.value" [selected]="option.value === previewCategory()">
+                {{ option.label }}
+              </option>
+            }
+          </select>
+          <span class="hint">Vaga usada na prévia: {{ previewJobLabel() }}</span>
+        </div>
+        <p
+          class="preview-text pre-wrap"
+          data-testid="profile-preview"
+          [textContent]="preview() || 'Nenhum modelo desta categoria neste idioma.'"
+        ></p>
+        <div class="row row-between">
+          <span class="char-counter" [class.over]="isInvite() && previewLength() > inviteLimit"
+            >{{ previewLength() }}{{ isInvite() ? ' / ' + inviteLimit : '' }} caracteres</span
+          >
+          <a class="btn btn-sm btn-ghost" routerLink="/templates"
+            ><svg lucideIcon="pencil"></svg>Editar modelos</a
+          >
+        </div>
+        <div class="callout callout-success">
+          <svg lucideIcon="shield-check"></svg>
+          <span
+            >O perfil fica só neste navegador e só aparece nas mensagens que você copia. Não coloque
+            telefone, e-mail ou documentos aqui.</span
+          >
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>

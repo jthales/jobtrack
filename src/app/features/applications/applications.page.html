@@ -1,0 +1,503 @@
+<div class="page" [class.page-wide]="isKanban()">
+  <header class="page-header">
+    <div class="page-title">
+      <h1>{{ isKanban() ? 'Pipeline de recrutamento' : 'Candidaturas' }}</h1>
+      <span class="page-subtitle">
+        {{
+          isKanban()
+            ? 'Arraste os cards entre as etapas — toda mudança fica registrada no histórico.'
+            : 'Todas as vagas que você salvou ou para as quais se candidatou.'
+        }}
+      </span>
+    </div>
+    <div class="page-actions">
+      <div class="btn-group" role="group" aria-label="Modo de visualização">
+        <a
+          routerLink="/applications"
+          [class.active]="!isKanban()"
+          [attr.aria-current]="!isKanban() ? 'page' : null"
+          class="view-link"
+        >
+          <svg lucideIcon="table"></svg><span>Tabela</span>
+        </a>
+        <a
+          routerLink="/pipeline"
+          [class.active]="isKanban()"
+          [attr.aria-current]="isKanban() ? 'page' : null"
+          class="view-link"
+        >
+          <svg lucideIcon="square-kanban"></svg><span>Kanban</span>
+        </a>
+      </div>
+      <button
+        type="button"
+        class="btn hide-mobile"
+        (click)="exportCsv()"
+        [disabled]="!store.applications().length"
+      >
+        <svg lucideIcon="file-spreadsheet"></svg>Exportar CSV
+      </button>
+      <button type="button" class="btn btn-primary" (click)="newApplication()">
+        <svg lucideIcon="plus"></svg>Nova candidatura
+      </button>
+    </div>
+  </header>
+
+  @if (store.status() === 'loading') {
+    <app-skeleton [count]="6" />
+  } @else if (!store.applications().length) {
+    <div class="card">
+      <app-empty-state
+        icon="briefcase-business"
+        title="Nenhuma candidatura ainda"
+        description="Cadastre as vagas que você salvou ou para as quais se candidatou e acompanhe cada etapa do processo."
+      >
+        <button type="button" class="btn btn-primary" (click)="newApplication()">
+          <svg lucideIcon="plus"></svg>Nova candidatura
+        </button>
+        <button type="button" class="btn" (click)="loadSample()">
+          <svg lucideIcon="wand-sparkles"></svg>Usar dados de exemplo
+        </button>
+      </app-empty-state>
+    </div>
+  } @else {
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <div class="input-icon toolbar-search">
+        <svg lucideIcon="search"></svg>
+        <input
+          class="input"
+          type="search"
+          placeholder="Empresa, cargo, recrutador, tecnologia ou país"
+          aria-label="Buscar candidaturas"
+          [value]="filters().query"
+          (input)="setQuery($event)"
+        />
+      </div>
+      <button
+        type="button"
+        class="btn"
+        [attr.aria-expanded]="showFilters()"
+        aria-controls="filters-panel"
+        (click)="showFilters.set(!showFilters())"
+      >
+        <svg lucideIcon="sliders-horizontal"></svg>Filtros
+        @if (filtersService.activeCount()) {
+          <span class="counter">{{ filtersService.activeCount() }}</span>
+        }
+      </button>
+      <select
+        class="select archive-select"
+        [value]="filters().archive"
+        (change)="setArchive($event)"
+        aria-label="Exibir candidaturas"
+      >
+        <option value="active">Ativas</option>
+        <option value="archived">Arquivadas</option>
+        <option value="all">Todas</option>
+      </select>
+    </div>
+
+    <div class="chip-row quick mb-3" role="group" aria-label="Filtros rápidos">
+      <button
+        type="button"
+        class="chip"
+        [attr.aria-pressed]="filters().international"
+        (click)="quickToggle('international')"
+      >
+        <svg lucideIcon="globe"></svg>Internacionais
+      </button>
+      <button
+        type="button"
+        class="chip"
+        [attr.aria-pressed]="filters().workModel === 'remote'"
+        (click)="quickToggle('remote')"
+      >
+        <svg lucideIcon="monitor"></svg>Remotas
+      </button>
+      <button
+        type="button"
+        class="chip"
+        [attr.aria-pressed]="filters().priority === 'high'"
+        (click)="quickToggle('high')"
+      >
+        <svg lucideIcon="flag"></svg>Alta prioridade
+      </button>
+      <button
+        type="button"
+        class="chip"
+        [attr.aria-pressed]="filters().pendingFollowUp"
+        (click)="quickToggle('pendingFollowUp')"
+      >
+        <svg lucideIcon="bell-ring"></svg>Com follow-up pendente
+      </button>
+      <button
+        type="button"
+        class="chip"
+        [attr.aria-pressed]="filters().withoutContact"
+        (click)="quickToggle('withoutContact')"
+        title="Processos em andamento sem nenhum contato vinculado"
+      >
+        <svg lucideIcon="user-round-search"></svg>Sem contato
+      </button>
+    </div>
+
+    @if (showFilters()) {
+      <section class="card filters mb-4" id="filters-panel" aria-label="Filtros avançados">
+        <div class="field">
+          <span class="field-label">Status</span>
+          <div class="chip-row">
+            @for (status of statusOptions; track status.value) {
+              <button
+                type="button"
+                class="chip chip-sm"
+                [attr.aria-pressed]="filters().statuses.includes(status.value)"
+                (click)="toggleStatus(status.value)"
+              >
+                <span class="dot" [style.background]="status.color"></span>{{ status.shortLabel }}
+              </button>
+            }
+          </div>
+        </div>
+        <div class="filters-grid">
+          <div class="field">
+            <label for="f-platform">Plataforma</label>
+            <select
+              id="f-platform"
+              class="select select-sm"
+              [value]="filters().platform ?? ''"
+              (change)="setPlatform($event)"
+            >
+              <option value="">Todas</option>
+              @for (o of platformOptions; track o.value) {
+                <option [value]="o.value">{{ o.label }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-country">País</label>
+            <select
+              id="f-country"
+              class="select select-sm"
+              [value]="filters().country ?? ''"
+              (change)="filtersService.patch({ country: text($event) || null })"
+            >
+              <option value="">Todos</option>
+              @for (c of countries(); track c) {
+                <option [value]="c">{{ c }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-contract">Contratação</label>
+            <select
+              id="f-contract"
+              class="select select-sm"
+              [value]="filters().contractType ?? ''"
+              (change)="setContract($event)"
+            >
+              <option value="">Todas</option>
+              @for (o of contractOptions; track o.value) {
+                <option [value]="o.value">{{ o.label }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-work">Modalidade</label>
+            <select
+              id="f-work"
+              class="select select-sm"
+              [value]="filters().workModel ?? ''"
+              (change)="setWorkModel($event)"
+            >
+              <option value="">Todas</option>
+              @for (o of workModelOptions; track o.value) {
+                <option [value]="o.value">{{ o.label }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-priority">Prioridade</label>
+            <select
+              id="f-priority"
+              class="select select-sm"
+              [value]="filters().priority ?? ''"
+              (change)="setPriority($event)"
+            >
+              <option value="">Todas</option>
+              @for (o of priorityOptions; track o.value) {
+                <option [value]="o.value">{{ o.label }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-from">Candidatura a partir de</label>
+            <input
+              id="f-from"
+              class="input input-sm"
+              type="date"
+              [value]="filters().dateFrom ?? ''"
+              (change)="filtersService.patch({ dateFrom: text($event) || null })"
+            />
+          </div>
+          <div class="field">
+            <label for="f-to">Até</label>
+            <input
+              id="f-to"
+              class="input input-sm"
+              type="date"
+              [value]="filters().dateTo ?? ''"
+              (change)="filtersService.patch({ dateTo: text($event) || null })"
+            />
+          </div>
+          <div class="field">
+            <span class="field-label">Faixa salarial</span>
+            <div class="input-group">
+              <input
+                class="input input-sm"
+                type="number"
+                min="0"
+                placeholder="Mín."
+                aria-label="Salário mínimo"
+                [value]="filters().salaryMin ?? ''"
+                (change)="filtersService.patch({ salaryMin: numberOrNull($event) })"
+              />
+              <input
+                class="input input-sm"
+                type="number"
+                min="0"
+                placeholder="Máx."
+                aria-label="Salário máximo"
+                [value]="filters().salaryMax ?? ''"
+                (change)="filtersService.patch({ salaryMax: numberOrNull($event) })"
+              />
+              <select
+                class="select select-sm currency"
+                aria-label="Moeda"
+                [value]="filters().currency ?? ''"
+                (change)="filtersService.patch({ currency: text($event) || null })"
+              >
+                <option value="">Moeda</option>
+                @for (c of currencies; track c) {
+                  <option [value]="c">{{ c }}</option>
+                }
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="row row-between row-wrap">
+          <div class="row row-wrap">
+            <label class="switch">
+              <input
+                type="checkbox"
+                [checked]="filters().pendingFollowUp"
+                (change)="filtersService.toggle('pendingFollowUp')"
+              />
+              Somente com follow-up pendente
+            </label>
+            <label class="switch">
+              <input
+                type="checkbox"
+                [checked]="filters().withoutContact"
+                (change)="filtersService.toggle('withoutContact')"
+              />
+              Somente em andamento sem contato
+            </label>
+          </div>
+          <button
+            type="button"
+            class="btn btn-sm btn-ghost"
+            (click)="clearFilters()"
+            [disabled]="!filtersService.activeCount()"
+          >
+            <svg lucideIcon="rotate-ccw"></svg>Limpar filtros
+          </button>
+        </div>
+      </section>
+    }
+
+    <p class="results-count text-sm text-muted" aria-live="polite">
+      {{ results().length }} de {{ store.applications().length }} candidatura(s)
+      @if (filters().archive === 'active' && totalActive() !== store.applications().length) {
+        · {{ store.applications().length - totalActive() }} arquivada(s) ocultas
+      }
+    </p>
+
+    @if (!results().length) {
+      <div class="card">
+        <app-empty-state
+          icon="search"
+          title="Nenhuma candidatura encontrada"
+          description="Ajuste a busca ou os filtros para ver mais resultados."
+        >
+          <button
+            type="button"
+            class="btn"
+            (click)="clearFilters(); filtersService.patch({ query: '', archive: 'all' })"
+          >
+            <svg lucideIcon="rotate-ccw"></svg>Limpar busca e filtros
+          </button>
+        </app-empty-state>
+      </div>
+    } @else if (isKanban()) {
+      <app-kanban-board [applications]="results()" [statuses]="filters().statuses" />
+    } @else {
+      <!-- Desktop table -->
+      <div class="table-wrap hide-mobile">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col" [attr.aria-sort]="ariaSort('company')">
+                <button type="button" class="sort-btn" (click)="sortBy('company')">
+                  Empresa / cargo <svg [lucideIcon]="sortIcon('company')"></svg>
+                </button>
+              </th>
+              <th scope="col" [attr.aria-sort]="ariaSort('status')">
+                <button type="button" class="sort-btn" (click)="sortBy('status')">
+                  Status <svg [lucideIcon]="sortIcon('status')"></svg>
+                </button>
+              </th>
+              <th scope="col" [attr.aria-sort]="ariaSort('priority')">
+                <button type="button" class="sort-btn" (click)="sortBy('priority')">
+                  Prioridade <svg [lucideIcon]="sortIcon('priority')"></svg>
+                </button>
+              </th>
+              <th scope="col" [attr.aria-sort]="ariaSort('appliedAt')">
+                <button type="button" class="sort-btn" (click)="sortBy('appliedAt')">
+                  Candidatura <svg [lucideIcon]="sortIcon('appliedAt')"></svg>
+                </button>
+              </th>
+              <th scope="col" [attr.aria-sort]="ariaSort('nextFollowUp')">
+                <button type="button" class="sort-btn" (click)="sortBy('nextFollowUp')">
+                  Próx. follow-up <svg [lucideIcon]="sortIcon('nextFollowUp')"></svg>
+                </button>
+              </th>
+              <th scope="col">Contatos</th>
+              <th scope="col" [attr.aria-sort]="ariaSort('staleDays')">
+                <button type="button" class="sort-btn" (click)="sortBy('staleDays')">
+                  Sem atualização <svg [lucideIcon]="sortIcon('staleDays')"></svg>
+                </button>
+              </th>
+              <th scope="col"><span class="sr-only">Ações</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (app of results(); track app.id) {
+              <tr [class.archived]="app.archived">
+                <td class="main-cell">
+                  <a class="row-link" [routerLink]="['/applications', app.id]">{{
+                    app.jobTitle
+                  }}</a>
+                  <div class="sub">
+                    <span>{{ store.companyName(app.companyId) }}</span>
+                    @if (app.country) {
+                      <span>· {{ app.country }}</span>
+                    }
+                    <span>· {{ platform(app) }}</span>
+                    @if (app.salaryMin !== null || app.salaryMax !== null) {
+                      <span>· {{ app.salaryMin | salaryRange: app.salaryMax : app.currency }}</span>
+                    }
+                    @if (app.archived) {
+                      <span class="badge badge-neutral">Arquivada</span>
+                    }
+                  </div>
+                </td>
+                <td><app-status-badge [status]="app.status" [short]="true" /></td>
+                <td><app-priority [priority]="app.priority" [showLabel]="true" /></td>
+                <td class="nowrap">{{ app.appliedAt | appDate }}</td>
+                <td class="nowrap">
+                  @if (nextFollowUp(app); as date) {
+                    <span [class]="followUpClass(date)">{{
+                      date | relativeDate: clock.today()
+                    }}</span>
+                  } @else {
+                    <span class="text-muted">—</span>
+                  }
+                </td>
+                <td class="nowrap">
+                  @if (needsContact(app)) {
+                    <span
+                      class="meta-item text-warning"
+                      title="Nenhum contato cadastrado para esta vaga"
+                      ><svg lucideIcon="users"></svg>0</span
+                    >
+                    @if (recruiterSearchUrl(app); as url) {
+                      <a
+                        class="btn btn-ghost btn-icon btn-sm find-recruiter"
+                        [href]="url"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Buscar Talent Acquisition / recrutador no LinkedIn"
+                        [attr.aria-label]="
+                          'Buscar recrutador da ' +
+                          store.companyName(app.companyId) +
+                          ' no LinkedIn'
+                        "
+                        ><svg lucideIcon="user-round-search"></svg
+                      ></a>
+                    }
+                  } @else {
+                    <span class="meta-item" [title]="contactNames(app)"
+                      ><svg lucideIcon="users"></svg>{{ contactsCount(app) }}</span
+                    >
+                  }
+                </td>
+                <td class="nowrap">
+                  @if (staleDays(app); as days) {
+                    <span [class.text-warning]="days >= store.settings().staleThresholdDays"
+                      >{{ days }} dia(s)</span
+                    >
+                  } @else {
+                    <span class="text-muted">{{ staleDays(app) === 0 ? 'hoje' : '—' }}</span>
+                  }
+                </td>
+                <td class="cell-actions"><app-application-actions-menu [application]="app" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Mobile cards -->
+      <ul class="mobile-list show-mobile">
+        @for (app of results(); track app.id) {
+          <li class="card m-card">
+            <div class="row row-between">
+              <span class="text-sm text-muted truncate">{{
+                store.companyName(app.companyId)
+              }}</span>
+              <app-application-actions-menu [application]="app" />
+            </div>
+            <a class="row-link m-title" [routerLink]="['/applications', app.id]">{{
+              app.jobTitle
+            }}</a>
+            <div class="row row-wrap">
+              <app-status-badge [status]="app.status" [short]="true" />
+              <app-priority [priority]="app.priority" />
+              @if (nextFollowUp(app); as date) {
+                <span [class]="followUpClass(date)"
+                  ><svg lucideIcon="bell-ring" [size]="12"></svg>
+                  {{ date | relativeDate: clock.today() }}</span
+                >
+              }
+            </div>
+            <div class="meta text-xs text-muted">
+              {{ app.appliedAt ? 'Candidatura ' + (app.appliedAt | appDate) : 'Não enviada' }} ·
+              @if (needsContact(app)) {
+                <span class="text-warning">sem contato</span>
+                @if (recruiterSearchUrl(app); as url) {
+                  ·
+                  <a [href]="url" target="_blank" rel="noopener noreferrer"
+                    >buscar recrutador no LinkedIn</a
+                  >
+                }
+              } @else {
+                {{ contactsCount(app) }} contato(s)
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  }
+</div>

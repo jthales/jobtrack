@@ -1,0 +1,279 @@
+<div class="page">
+  @if (contact(); as c) {
+    <nav class="breadcrumb" aria-label="Navegação estrutural">
+      <a routerLink="/contacts"><svg lucideIcon="chevron-left"></svg>Contatos</a>
+      <span aria-hidden="true">/</span>
+      <span class="truncate">{{ c.fullName }}</span>
+    </nav>
+
+    <header class="card hero">
+      <app-avatar [name]="c.fullName" [size]="56" />
+      <div class="grow">
+        <h1>{{ c.fullName }}</h1>
+        <p class="text-secondary">
+          {{ c.jobTitle || typeLabel() }}
+          @if (companyName()) {
+            · <strong>{{ companyName() }}</strong>
+          }
+        </p>
+        <div class="row row-wrap mt-2">
+          <span
+            class="badge"
+            [style.--badge-color]="relationshipMeta[c.relationshipStatus].color"
+            >{{ relationshipMeta[c.relationshipStatus].label }}</span
+          >
+          <span class="badge badge-neutral">{{ typeLabel() }}</span>
+          @if (c.country) {
+            <span class="meta-item text-sm text-muted"
+              ><svg lucideIcon="map-pin"></svg>{{ c.country }}</span
+            >
+          }
+        </div>
+      </div>
+      <div class="hero-actions">
+        @if (linkedin(); as url) {
+          <a class="btn" [href]="url" target="_blank" rel="noopener noreferrer"
+            ><span class="li" aria-hidden="true">in</span>LinkedIn</a
+          >
+        }
+        @if (whatsapp(); as url) {
+          <a class="btn" [href]="url" target="_blank" rel="noopener noreferrer"
+            ><svg lucideIcon="message-circle"></svg>WhatsApp</a
+          >
+        }
+        @if (c.email) {
+          <a class="btn" [href]="'mailto:' + c.email"><svg lucideIcon="mail"></svg>E-mail</a>
+        }
+      </div>
+    </header>
+
+    <div class="action-bar">
+      <button type="button" class="btn btn-primary" (click)="record()">
+        <svg lucideIcon="message-square-reply"></svg>Registrar interação
+      </button>
+      <button type="button" class="btn" (click)="compose()">
+        <svg lucideIcon="message-square-text"></svg>Escrever mensagem
+      </button>
+      <button type="button" class="btn" (click)="schedule()">
+        <svg lucideIcon="calendar-plus"></svg>Agendar follow-up
+      </button>
+      <span class="grow"></span>
+      <button type="button" class="btn btn-ghost" (click)="edit()">
+        <svg lucideIcon="pencil"></svg>Editar
+      </button>
+      <button type="button" class="btn btn-danger-ghost" (click)="remove()">
+        <svg lucideIcon="trash"></svg>Excluir
+      </button>
+    </div>
+
+    <div class="detail-layout">
+      <section class="card" aria-labelledby="hist-title">
+        <div class="card-header">
+          <h2 id="hist-title"><svg lucideIcon="calendar-clock"></svg>Histórico de interações</h2>
+          <span class="card-subtitle"
+            >{{ stats().outbound }} enviadas · {{ stats().inbound }} recebidas</span
+          >
+        </div>
+        @if (interactions().length) {
+          <ol class="timeline">
+            @for (i of interactions(); track i.id) {
+              <li class="t-item" [class.inbound]="interactionMeta[i.type].direction === 'inbound'">
+                <span class="t-icon"><svg [lucideIcon]="interactionMeta[i.type].icon"></svg></span>
+                <div class="t-body">
+                  <div class="t-head">
+                    <span class="t-date">{{ i.date | appDate }}</span>
+                    <span class="fw-500">{{ interactionMeta[i.type].label }}</span>
+                    @if (i.applicationId) {
+                      <a class="text-sm" [routerLink]="['/applications', i.applicationId]">{{
+                        appLabel(i.applicationId)
+                      }}</a>
+                    }
+                    <span class="t-actions">
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-icon btn-sm"
+                        (click)="editInteraction(i)"
+                        aria-label="Editar interação"
+                        title="Editar"
+                      >
+                        <svg lucideIcon="pencil"></svg>
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-icon btn-sm"
+                        (click)="deleteInteraction(i)"
+                        aria-label="Excluir interação"
+                        title="Excluir"
+                      >
+                        <svg lucideIcon="trash"></svg>
+                      </button>
+                    </span>
+                  </div>
+                  @if (i.notes) {
+                    <p class="t-notes pre-wrap">{{ i.notes }}</p>
+                  }
+                </div>
+              </li>
+            }
+          </ol>
+        } @else {
+          <app-empty-state
+            icon="message-square-reply"
+            [compact]="true"
+            title="Nenhuma interação registrada"
+            description="Registre convites, mensagens e respostas para acompanhar o relacionamento."
+          >
+            <button type="button" class="btn btn-sm" (click)="record('connection_sent')">
+              <svg lucideIcon="user-plus"></svg>Convite enviado
+            </button>
+            <button type="button" class="btn btn-sm" (click)="record('message_sent')">
+              <svg lucideIcon="send"></svg>Mensagem enviada
+            </button>
+          </app-empty-state>
+        }
+      </section>
+
+      <aside class="stack">
+        <section class="card" aria-labelledby="fu-title">
+          <div class="card-header">
+            <h2 id="fu-title"><svg lucideIcon="bell-ring"></svg>Follow-ups pendentes</h2>
+          </div>
+          @if (followUps().length) {
+            <ul class="list">
+              @for (v of followUps(); track v.followUp.id) {
+                <li class="list-item">
+                  <span class="dot" [style.background]="stateMeta[v.state].color"></span>
+                  <div class="list-item-main">
+                    <span class="title"
+                      >{{ v.followUp.dueDate | appDate }} ·
+                      {{ v.followUp.dueDate | relativeDate: clock.today() }}</span
+                    >
+                    <span class="meta">{{ v.followUp.note || stateMeta[v.state].label }}</span>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-ghost btn-icon"
+                    (click)="editFollowUp(v)"
+                    aria-label="Editar follow-up"
+                  >
+                    <svg lucideIcon="pencil"></svg>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    (click)="complete(v)"
+                    aria-label="Marcar como realizado"
+                  >
+                    <svg lucideIcon="check"></svg>
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <app-empty-state
+              icon="calendar-check"
+              [compact]="true"
+              title="Nenhum follow-up pendente"
+            />
+          }
+        </section>
+
+        <section class="card" aria-labelledby="apps-title">
+          <div class="card-header">
+            <h2 id="apps-title">
+              <svg lucideIcon="briefcase-business"></svg>Candidaturas
+              <span class="counter">{{ linkedApps().length }}</span>
+            </h2>
+          </div>
+          @if (linkedApps().length) {
+            <ul class="list">
+              @for (a of linkedApps(); track a.id) {
+                <li class="list-item">
+                  <div class="list-item-main">
+                    <a class="title row-link" [routerLink]="['/applications', a.id]">{{
+                      a.jobTitle
+                    }}</a>
+                    <span class="meta">{{ store.companyName(a.companyId) }}</span>
+                    @let outreach = outreachLabel(a.id);
+                    <span
+                      class="badge"
+                      [style.--badge-color]="outreach.color"
+                      title="Status do contato nesta vaga"
+                      >{{ outreach.label }}</span
+                    >
+                  </div>
+                  <app-status-badge [status]="a.status" [short]="true" />
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-icon btn-sm"
+                    (click)="unlink(a)"
+                    [attr.aria-label]="'Desvincular de ' + a.jobTitle"
+                    title="Desvincular"
+                  >
+                    <svg lucideIcon="link-off"></svg>
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+          @if (availableApps().length) {
+            <div class="card-footer link-row">
+              <label for="link-app" class="sr-only">Vincular a uma candidatura</label>
+              <select
+                id="link-app"
+                class="select select-sm"
+                [value]="linkTarget()"
+                (change)="linkTarget.set(text($event))"
+              >
+                <option value="">Vincular a uma candidatura…</option>
+                @for (a of availableApps(); track a.id) {
+                  <option [value]="a.id">
+                    {{ store.companyName(a.companyId) }} — {{ a.jobTitle }}
+                  </option>
+                }
+              </select>
+              <button type="button" class="btn btn-sm" [disabled]="!linkTarget()" (click)="link()">
+                <svg lucideIcon="link"></svg>Vincular
+              </button>
+            </div>
+          }
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2><svg lucideIcon="info"></svg>Informações</h2>
+          </div>
+          <div class="card-body">
+            <dl class="dl">
+              <dt>Primeiro contato</dt>
+              <dd>{{ c.firstContactAt | appDate }}</dd>
+              <dt>Última interação</dt>
+              <dd>{{ c.lastInteractionAt | appDate }}</dd>
+              <dt>E-mail</dt>
+              <dd>{{ c.email || '—' }}</dd>
+              <dt>WhatsApp</dt>
+              <dd>{{ c.whatsapp || '—' }}</dd>
+              <dt>LinkedIn</dt>
+              <dd class="truncate">{{ c.linkedinUrl || '—' }}</dd>
+            </dl>
+            @if (c.notes) {
+              <p class="notes pre-wrap mt-4">{{ c.notes }}</p>
+            }
+          </div>
+        </section>
+      </aside>
+    </div>
+  } @else {
+    <div class="card">
+      <app-empty-state
+        icon="circle-question-mark"
+        title="Contato não encontrado"
+        description="Ele pode ter sido excluído."
+      >
+        <a class="btn" routerLink="/contacts"
+          ><svg lucideIcon="chevron-left"></svg>Voltar para contatos</a
+        >
+      </app-empty-state>
+    </div>
+  }
+</div>

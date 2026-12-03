@@ -1,0 +1,53 @@
+{
+  "name": "jobtrack",
+  "version": "1.0.0",
+  "description": "JobTrack — organize candidaturas, recrutadores e follow-ups. Gratuito, sem login, dados no seu computador.",
+  "license": "MIT",
+  "private": true,
+  "packageManager": "npm@11.16.0",
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "ng": "ng",
+    "start": "node scripts/dev.mjs",
+    "start:web": "ng serve",
+    "app": "ng build && node server/jobtrack-server.mjs",
+    "db": "node server/jobtrack-server.mjs",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test",
+    "test:ci": "ng test --watch=false && npm run test:server",
+    "test:server": "node --test \"server/**/*.test.mjs\"",
+    "lint": "ng lint",
+    "format": "prettier --write \"src/**/*.{ts,html,scss,json}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,html,scss,json}\""
+  },
+  "dependencies": {
+    "@angular/cdk": "^22.3.0",
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "@lucide/angular": "^1.85.0",
+    "chart.js": "^4.6.2",
+    "lucide": "^1.85.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.0",
+    "@angular/cli": "^22.3.0",
+    "@angular/compiler-cli": "^22.3.0",
+    "@eslint/js": "^10.0.1",
+    "angular-eslint": "22.8.0",
+    "eslint": "^10.14.0",
+    "jsdom": "^31.0.0",
+    "prettier": "^3.8.1",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "8.72.2",
+    "vitest": "^5.0.0"
+  }
+}

@@ -1,0 +1,203 @@
+<div class="dialog" role="dialog" aria-labelledby="composer-title">
+  <header class="dialog-header">
+    <div>
+      <h2 id="composer-title">Escrever mensagem</h2>
+      <p>Escolha um modelo, revise o texto e copie. Nenhuma mensagem é enviada automaticamente.</p>
+    </div>
+    <button type="button" class="btn btn-ghost btn-icon" (click)="ref.close()" aria-label="Fechar">
+      <svg lucideIcon="x"></svg>
+    </button>
+  </header>
+
+  <div class="dialog-body">
+    <div class="composer">
+      <aside class="stack">
+        <div class="field">
+          <span class="field-label" id="lang-label">Idioma</span>
+          <div class="btn-group" role="group" aria-labelledby="lang-label">
+            <button
+              type="button"
+              [attr.aria-pressed]="language() === 'pt'"
+              (click)="setLanguage('pt')"
+            >
+              Português
+            </button>
+            <button
+              type="button"
+              [attr.aria-pressed]="language() === 'en'"
+              (click)="setLanguage('en')"
+            >
+              English
+            </button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="mc-template">Modelo</label>
+          <select
+            id="mc-template"
+            class="select"
+            [value]="templateId() ?? ''"
+            (change)="selectTemplate(value($event))"
+          >
+            @for (group of templatesByCategory(); track group.label) {
+              <optgroup [label]="group.label">
+                @for (t of group.templates; track t.id) {
+                  <option [value]="t.id" [selected]="t.id === templateId()">{{ t.name }}</option>
+                }
+              </optgroup>
+            }
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="mc-contact">Contato</label>
+          <select id="mc-contact" class="select" (change)="contactId.set(value($event) || null)">
+            <option value="" [selected]="!contactId()">— Nenhum —</option>
+            @for (c of contacts(); track c.id) {
+              <option [value]="c.id" [selected]="c.id === contactId()">{{ c.fullName }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="mc-app">Candidatura</label>
+          <select id="mc-app" class="select" (change)="applicationId.set(value($event) || null)">
+            <option value="" [selected]="!applicationId()">— Nenhuma —</option>
+            @for (a of applicationOptions(); track a.id) {
+              <option [value]="a.id" [selected]="a.id === applicationId()">{{ a.label }}</option>
+            }
+          </select>
+        </div>
+
+        <details class="vars-panel" open>
+          <summary class="field-label">Variáveis</summary>
+          <div class="vars mt-2">
+            @for (key of variableKeys; track key) {
+              <div class="field">
+                <label [for]="'var-' + key" class="text-xs"
+                  >{{ variableLabels[key] }}
+                  <code class="text-muted">{{ placeholder(key) }}</code></label
+                >
+                <input
+                  class="input input-sm"
+                  [id]="'var-' + key"
+                  [value]="variables()[key] ?? ''"
+                  (input)="setOverride(key, value($event))"
+                />
+              </div>
+            }
+          </div>
+        </details>
+      </aside>
+
+      <section class="stack">
+        <div aria-live="polite">
+          @if (suggestion(); as s) {
+            @if (suggestionAvailable()) {
+              <div class="callout suggestion">
+                <svg lucideIcon="sparkles"></svg>
+                @if (usingSuggestion()) {
+                  <span><strong>Sugerido para o momento.</strong> {{ s.reason }}</span>
+                } @else {
+                  <span
+                    >Para o momento, sugerimos <strong>{{ categoryLabel(s.category) }}</strong>.
+                    {{ s.reason }}</span
+                  >
+                  <button type="button" class="btn btn-sm" (click)="useSuggestion()">
+                    Usar sugestão
+                  </button>
+                }
+              </div>
+            }
+          }
+        </div>
+
+        <div class="meta-row">
+          <label for="mc-message" class="field-label">Mensagem</label>
+          <div class="row">
+            @if (edited()) {
+              <button type="button" class="btn btn-sm btn-ghost" (click)="resetDraft()">
+                <svg lucideIcon="rotate-ccw"></svg>Restaurar modelo
+              </button>
+            }
+            <span
+              class="char-counter"
+              [class.over]="isLinkedInInvite() && length() > limit"
+              aria-live="polite"
+            >
+              {{ length() }}{{ isLinkedInInvite() ? ' / ' + limit : '' }} caracteres
+            </span>
+          </div>
+        </div>
+        <textarea
+          id="mc-message"
+          class="textarea message"
+          [value]="draft()"
+          (input)="onDraftInput(value($event))"
+        ></textarea>
+
+        @if (isLinkedInInvite() && length() > limit) {
+          <div class="callout callout-danger" role="alert">
+            <svg lucideIcon="triangle-exclamation-point"></svg>
+            <span
+              >Convites do LinkedIn aceitam no máximo <strong>{{ limit }} caracteres</strong>.
+              Reduza {{ length() - limit }} caractere(s).</span
+            >
+          </div>
+        }
+        @if (usesProfile()) {
+          @if (profileReady()) {
+            <p class="text-xs text-muted profile-note">
+              <svg lucideIcon="id-card" [size]="14"></svg>
+              Sua apresentação e seus resultados vêm de
+              <a routerLink="/profile" (click)="ref.close()">Meu perfil</a>.
+            </p>
+          } @else {
+            <div class="callout">
+              <svg lucideIcon="id-card"></svg>
+              <span
+                >Seu perfil em <strong>{{ languageLabel() }}</strong> ainda está incompleto, então a
+                mensagem sai sem a sua apresentação.
+                <a routerLink="/profile" (click)="ref.close()">Completar meu perfil</a></span
+              >
+            </div>
+          }
+        }
+        @if (missing().length) {
+          <div class="callout callout-warning">
+            <svg lucideIcon="info"></svg>
+            <span
+              >Variáveis sem valor: <strong>{{ missing().join(', ') }}</strong>. Preencha ao lado ou
+              edite o texto.</span
+            >
+          </div>
+        }
+        @if (!templatesByCategory().length) {
+          <div class="callout">
+            <svg lucideIcon="info"></svg
+            ><span>Nenhum modelo neste idioma. Crie um em "Modelos de mensagem".</span>
+          </div>
+        }
+      </section>
+    </div>
+  </div>
+
+  <footer class="dialog-footer">
+    <button type="button" class="btn" (click)="ref.close()">Fechar</button>
+    <span class="spacer"></span>
+    @if (contactId() || applicationId()) {
+      <button type="button" class="btn" [disabled]="!draft().trim()" (click)="copy(true)">
+        <svg lucideIcon="check-check"></svg>Copiar e registrar envio
+      </button>
+    }
+    <button
+      type="button"
+      class="btn btn-primary"
+      [disabled]="!draft().trim()"
+      (click)="copy(false)"
+    >
+      <svg lucideIcon="copy"></svg>Copiar mensagem
+    </button>
+  </footer>
+</div>

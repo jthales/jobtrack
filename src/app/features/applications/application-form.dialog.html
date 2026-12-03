@@ -1,0 +1,487 @@
+<form
+  class="drawer"
+  [formGroup]="form"
+  (ngSubmit)="save()"
+  novalidate
+  aria-labelledby="app-form-title"
+>
+  <header class="dialog-header">
+    <div>
+      <h2 id="app-form-title">{{ title() }}</h2>
+      <p>Organizado em seções — apenas empresa e cargo são obrigatórios.</p>
+    </div>
+    <button type="button" class="btn btn-ghost btn-icon" (click)="cancel()" aria-label="Fechar">
+      <svg lucideIcon="x"></svg>
+    </button>
+  </header>
+
+  <nav class="tabs dialog-tabs" role="tablist" aria-label="Seções do formulário">
+    @for (section of sections; track section.id) {
+      <button
+        type="button"
+        role="tab"
+        [id]="'tab-' + section.id"
+        [attr.aria-selected]="active() === section.id"
+        [attr.aria-controls]="'panel-' + section.id"
+        (click)="active.set(section.id)"
+      >
+        <svg [lucideIcon]="section.icon"></svg>
+        {{ section.label }}
+        @if (section.id === 'contacts' && contactRows.length) {
+          <span class="counter">{{ contactRows.length }}</span>
+        }
+        @if (sectionHasError(section)) {
+          <span class="tab-error" aria-label="contém erros"></span>
+        }
+      </button>
+    }
+  </nav>
+
+  <div class="dialog-body">
+    <!-- Vaga -->
+    <section role="tabpanel" id="panel-job" aria-labelledby="tab-job" [hidden]="active() !== 'job'">
+      <div class="form-grid">
+        <div class="field">
+          <label for="companyName">Empresa<span class="required">*</span></label>
+          <input
+            id="companyName"
+            class="input"
+            formControlName="companyName"
+            list="company-list"
+            autocomplete="off"
+            placeholder="Ex.: Polvo Labs"
+          />
+          <datalist id="company-list">
+            @for (name of companyNames(); track name) {
+              <option [value]="name"></option>
+            }
+          </datalist>
+          <app-field-error [control]="form.controls.companyName" />
+        </div>
+        <div class="field">
+          <label for="jobTitle">Cargo<span class="required">*</span></label>
+          <input
+            id="jobTitle"
+            class="input"
+            formControlName="jobTitle"
+            placeholder="Ex.: Senior Software Engineer"
+          />
+          <app-field-error [control]="form.controls.jobTitle" />
+        </div>
+        <div class="field span-2">
+          <label for="jobUrl">Link da vaga</label>
+          <input
+            id="jobUrl"
+            class="input"
+            formControlName="jobUrl"
+            type="url"
+            inputmode="url"
+            placeholder="https://..."
+          />
+          <app-field-error [control]="form.controls.jobUrl" />
+        </div>
+        <div class="field">
+          <label for="seniority">Nível</label>
+          <select id="seniority" class="select" formControlName="seniority">
+            @for (option of seniorityOptions; track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="techStack">Stack tecnológica</label>
+          <input
+            id="techStack"
+            class="input"
+            formControlName="techStack"
+            placeholder="Angular, TypeScript, Node.js"
+          />
+          <span class="hint">Separe as tecnologias por vírgula.</span>
+          @if (tags().length) {
+            <div class="tag-list tags-preview">
+              @for (tag of tags(); track tag) {
+                <span class="tag">{{ tag }}</span>
+              }
+            </div>
+          }
+        </div>
+        <div class="field span-2">
+          <label for="description">Descrição da vaga</label>
+          <textarea
+            id="description"
+            class="textarea"
+            formControlName="description"
+            rows="6"
+            placeholder="Cole aqui a descrição ou os principais requisitos."
+          ></textarea>
+          <app-field-error [control]="form.controls.description" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Local e contrato -->
+    <section
+      role="tabpanel"
+      id="panel-contract"
+      aria-labelledby="tab-contract"
+      [hidden]="active() !== 'contract'"
+    >
+      <div class="form-grid">
+        <div class="field">
+          <label for="location">Localização da empresa</label>
+          <input
+            id="location"
+            class="input"
+            formControlName="location"
+            placeholder="Ex.: São Paulo, SP"
+          />
+        </div>
+        <div class="field">
+          <label for="country">País</label>
+          <input
+            id="country"
+            class="input"
+            formControlName="country"
+            list="country-list"
+            placeholder="Ex.: Brasil"
+          />
+          <datalist id="country-list">
+            @for (country of countries(); track country) {
+              <option [value]="country"></option>
+            }
+          </datalist>
+        </div>
+        <div class="field span-2">
+          <span class="field-label" id="workModel-label">Modalidade</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="workModel-label">
+            @for (option of workModelOptions; track option.value) {
+              <label class="chip" [class.active]="form.controls.workModel.value === option.value">
+                <input
+                  type="radio"
+                  class="sr-only"
+                  formControlName="workModel"
+                  [value]="option.value"
+                />
+                {{ option.label }}
+              </label>
+            }
+          </div>
+        </div>
+        <div class="field">
+          <label for="contractType">Tipo de contratação</label>
+          <select id="contractType" class="select" formControlName="contractType">
+            @for (option of contractOptions; track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="currencyChoice">Moeda</label>
+          <div class="input-group">
+            <select id="currencyChoice" class="select" formControlName="currencyChoice">
+              @for (currency of currencies; track currency) {
+                <option [value]="currency">{{ currency }}</option>
+              }
+              <option value="OTHER">Outra</option>
+            </select>
+            @if (form.controls.currencyChoice.value === 'OTHER') {
+              <input
+                class="input"
+                formControlName="currencyOther"
+                placeholder="Ex.: CHF"
+                aria-label="Código da moeda"
+                maxlength="10"
+              />
+            }
+          </div>
+        </div>
+        <div class="field">
+          <label for="salaryMin">Faixa salarial mínima</label>
+          <input
+            id="salaryMin"
+            class="input"
+            formControlName="salaryMin"
+            type="number"
+            min="0"
+            step="100"
+            inputmode="numeric"
+            placeholder="0"
+          />
+          <app-field-error [control]="form.controls.salaryMin" />
+        </div>
+        <div class="field">
+          <label for="salaryMax">Faixa salarial máxima</label>
+          <input
+            id="salaryMax"
+            class="input"
+            formControlName="salaryMax"
+            type="number"
+            min="0"
+            step="100"
+            inputmode="numeric"
+            placeholder="0"
+          />
+          <app-field-error [control]="form.controls.salaryMax" [groupErrors]="['range']" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Candidatura -->
+    <section
+      role="tabpanel"
+      id="panel-application"
+      aria-labelledby="tab-application"
+      [hidden]="active() !== 'application'"
+    >
+      <div class="form-grid">
+        <div class="field">
+          <label for="status">Status atual</label>
+          <select id="status" class="select" formControlName="status">
+            @for (option of statusOptions; track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
+          </select>
+          <span class="hint">Ciclo padrão: {{ cycleLabel }}.</span>
+        </div>
+        <div class="field">
+          <label for="appliedAt">Data da candidatura</label>
+          <input id="appliedAt" class="input" formControlName="appliedAt" type="date" />
+          <app-field-error [control]="form.controls.appliedAt" />
+        </div>
+        <div class="field">
+          <label for="platform">Plataforma utilizada</label>
+          <select id="platform" class="select" formControlName="platform">
+            @for (option of platformOptions; track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
+          </select>
+        </div>
+        @if (form.controls.platform.value === 'other') {
+          <div class="field">
+            <label for="platformOther">Qual plataforma?</label>
+            <input
+              id="platformOther"
+              class="input"
+              formControlName="platformOther"
+              placeholder="Ex.: Remotar, Gupy"
+            />
+          </div>
+        }
+        <div class="field">
+          <label for="resumeVersion">Versão do currículo enviada</label>
+          <input
+            id="resumeVersion"
+            class="input"
+            formControlName="resumeVersion"
+            placeholder="Ex.: CV 2026 — EN"
+          />
+        </div>
+        <div class="field span-2">
+          <label for="trackingUrl">Link para acompanhar a candidatura</label>
+          <input
+            id="trackingUrl"
+            class="input"
+            formControlName="trackingUrl"
+            type="url"
+            inputmode="url"
+            placeholder="https://..."
+          />
+          <app-field-error [control]="form.controls.trackingUrl" />
+        </div>
+        <div class="field span-2">
+          <span class="field-label" id="priority-label">Prioridade</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="priority-label">
+            @for (option of priorityOptions; track option.value) {
+              <label class="chip" [class.active]="form.controls.priority.value === option.value">
+                <input
+                  type="radio"
+                  class="sr-only"
+                  formControlName="priority"
+                  [value]="option.value"
+                />
+                <span
+                  class="dot-p"
+                  [style.background]="option.color"
+                  style="width: 8px; height: 8px; border-radius: 50%"
+                ></span>
+                {{ option.label }}
+              </label>
+            }
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contatos -->
+    <section
+      role="tabpanel"
+      id="panel-contacts"
+      aria-labelledby="tab-contacts"
+      [hidden]="active() !== 'contacts'"
+    >
+      <div class="callout">
+        <svg lucideIcon="user-round-search"></svg>
+        <span>
+          <strong>Quem está recrutando para esta vaga?</strong> Adicione uma ou mais pessoas
+          (recrutadores, talent acquisition, gestores) e acompanhe o contato com cada uma até
+          conseguir um feedback. Cada mudança de status entra no histórico da candidatura.
+        </span>
+      </div>
+
+      @if (contactRows.length) {
+        <ul class="contact-rows" formArrayName="contacts">
+          @for (row of contactRows; track row; let i = $index) {
+            <li class="contact-row" [formGroupName]="i">
+              @if (row.controls.contactId.value) {
+                <div class="contact-existing">
+                  <app-avatar [name]="row.controls.fullName.value" [size]="32" />
+                  <div>
+                    <strong class="truncate">{{ row.controls.fullName.value }}</strong>
+                    <span class="text-sm text-muted"
+                      >{{ contactTypeLabel(row.controls.contactType.value) }} · já cadastrado</span
+                    >
+                  </div>
+                </div>
+              } @else {
+                <div class="form-grid">
+                  <div class="field">
+                    <label [for]="'c-name-' + i">Nome<span class="required">*</span></label>
+                    <input
+                      [id]="'c-name-' + i"
+                      class="input"
+                      formControlName="fullName"
+                      autocomplete="off"
+                      placeholder="Ex.: Rafael Moura"
+                    />
+                    <app-field-error [control]="row.controls.fullName" />
+                  </div>
+                  <div class="field">
+                    <label [for]="'c-type-' + i">Papel</label>
+                    <select [id]="'c-type-' + i" class="select" formControlName="contactType">
+                      @for (option of contactTypeOptions; track option.value) {
+                        <option [value]="option.value">{{ option.label }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="field span-2">
+                    <label [for]="'c-linkedin-' + i">LinkedIn</label>
+                    <input
+                      [id]="'c-linkedin-' + i"
+                      class="input"
+                      formControlName="linkedinUrl"
+                      type="url"
+                      inputmode="url"
+                      placeholder="https://www.linkedin.com/in/..."
+                    />
+                    <app-field-error [control]="row.controls.linkedinUrl" />
+                  </div>
+                </div>
+              }
+              <div class="field">
+                <label [for]="'c-status-' + i">Status do contato</label>
+                <select [id]="'c-status-' + i" class="select" formControlName="outreachStatus">
+                  @for (option of outreachOptions; track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                  }
+                </select>
+                <span class="hint">{{
+                  outreachMeta[row.controls.outreachStatus.value].description
+                }}</span>
+              </div>
+              <button
+                type="button"
+                class="btn btn-ghost btn-icon btn-sm remove"
+                (click)="removeContact(i)"
+                [attr.aria-label]="'Remover ' + (row.controls.fullName.value || 'contato')"
+                title="Remover desta candidatura"
+              >
+                <svg lucideIcon="trash"></svg>
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <app-empty-state
+          icon="users"
+          [compact]="true"
+          title="Nenhum contato nesta vaga"
+          description="Adicione as pessoas que estão recrutando para acompanhar cada abordagem."
+        />
+      }
+
+      @let available = availableContacts();
+      <div class="contact-add">
+        <button type="button" class="btn" (click)="addNewContact()">
+          <svg lucideIcon="user-plus"></svg>Adicionar contato
+        </button>
+        @if (available.sameCompany.length || available.others.length) {
+          <label for="c-existing" class="sr-only">Adicionar contato já cadastrado</label>
+          <select id="c-existing" class="select" (change)="addExistingContact($event)">
+            <option value="">Escolher contato já cadastrado…</option>
+            @if (available.sameCompany.length) {
+              <optgroup label="Desta empresa">
+                @for (c of available.sameCompany; track c.id) {
+                  <option [value]="c.id">{{ c.label }}</option>
+                }
+              </optgroup>
+            }
+            @if (available.others.length) {
+              <optgroup label="Outros contatos">
+                @for (c of available.others; track c.id) {
+                  <option [value]="c.id">{{ c.label }}</option>
+                }
+              </optgroup>
+            }
+          </select>
+        }
+      </div>
+    </section>
+
+    <!-- Acompanhamento -->
+    <section
+      role="tabpanel"
+      id="panel-tracking"
+      aria-labelledby="tab-tracking"
+      [hidden]="active() !== 'tracking'"
+    >
+      <div class="form-grid">
+        <div class="field">
+          <label for="lastInteractionAt">Data da última interação</label>
+          <input
+            id="lastInteractionAt"
+            class="input"
+            formControlName="lastInteractionAt"
+            type="date"
+          />
+          <span class="hint">Atualizada automaticamente ao registrar interações.</span>
+        </div>
+        <div class="field span-2">
+          <span class="field-label">Próximo follow-up</span>
+          <app-follow-up-picker formControlName="nextFollowUpAt" />
+        </div>
+        <div class="field span-2">
+          <label for="notes">Observações</label>
+          <textarea
+            id="notes"
+            class="textarea"
+            formControlName="notes"
+            rows="5"
+            placeholder="Benefícios, impressões, próximos passos..."
+          ></textarea>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer class="dialog-footer">
+    <span class="text-sm text-muted hide-mobile"
+      >Seção {{ activeIndex() + 1 }} de {{ sections.length }}</span
+    >
+    <span class="spacer"></span>
+    <button type="button" class="btn" (click)="cancel()">Cancelar</button>
+    <button type="submit" class="btn btn-primary">
+      <svg lucideIcon="check"></svg>
+      {{ editing ? 'Salvar alterações' : 'Cadastrar candidatura' }}
+    </button>
+  </footer>
+</form>

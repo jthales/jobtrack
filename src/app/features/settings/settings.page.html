@@ -1,0 +1,410 @@
+<div class="page settings">
+  <header class="page-header">
+    <div class="page-title">
+      <h1>Configurações</h1>
+      <span class="page-subtitle">Preferências, armazenamento e backup dos seus dados.</span>
+    </div>
+  </header>
+
+  <div class="callout privacy">
+    <svg lucideIcon="shield-check"></svg>
+    <span>
+      <strong>Seus dados ficam somente neste navegador.</strong> O JobTrack não tem servidor nem
+      conta: nada é enviado para a internet. Por isso, dados não sincronizam entre dispositivos e
+      podem ser perdidos se você limpar os dados do navegador — exporte backups regularmente.
+    </span>
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate class="card">
+    <div class="card-header">
+      <h2><svg lucideIcon="settings"></svg>Preferências</h2>
+      @if (form.dirty) {
+        <div class="row">
+          <button type="button" class="btn btn-sm btn-ghost" (click)="discard()">Descartar</button>
+          <button type="submit" class="btn btn-sm btn-primary">
+            <svg lucideIcon="check"></svg>Salvar
+          </button>
+        </div>
+      }
+    </div>
+    <div class="card-body stack">
+      <section class="form-section">
+        <h3 class="form-section-title">Geral</h3>
+        <div class="callout mb-3">
+          <svg lucideIcon="id-card"></svg>
+          <span
+            >Seu nome, sua apresentação e seus resultados ficam em
+            <a routerLink="/profile">Meu perfil</a> e completam os modelos de mensagem.</span
+          >
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="s-country">País de residência</label>
+            <input
+              id="s-country"
+              class="input"
+              formControlName="homeCountry"
+              autocomplete="country-name"
+            />
+            <span class="hint">Vagas em outros países são marcadas como internacionais.</span>
+          </div>
+          <div class="field">
+            <label for="s-currency">Moeda padrão</label>
+            <select id="s-currency" class="select" formControlName="defaultCurrency">
+              @for (c of currencies(); track c) {
+                <option [value]="c">{{ c }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="s-lang">Idioma padrão dos modelos</label>
+            <select id="s-lang" class="select" formControlName="templateLanguage">
+              @for (l of languageOptions; track l.value) {
+                <option [value]="l.value">{{ l.label }}</option>
+              }
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <h3 class="form-section-title">Follow-ups e alertas</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label for="s-intervals">Sugestões de intervalo (dias)</label>
+            <input
+              id="s-intervals"
+              class="input"
+              formControlName="followUpIntervals"
+              inputmode="numeric"
+              placeholder="3, 7, 14"
+            />
+            <span class="hint">Até 6 valores separados por vírgula, de 1 a 365.</span>
+            <app-field-error [control]="form.controls.followUpIntervals" />
+          </div>
+          <div class="field">
+            <label for="s-default">Próximo follow-up padrão (dias)</label>
+            <input
+              id="s-default"
+              class="input"
+              type="number"
+              min="1"
+              max="365"
+              formControlName="defaultFollowUpDays"
+            />
+            <span class="hint">Sugerido ao marcar um follow-up como realizado.</span>
+            <app-field-error [control]="form.controls.defaultFollowUpDays" />
+          </div>
+          <div class="field">
+            <label for="s-stale">Processo parado após (dias)</label>
+            <input
+              id="s-stale"
+              class="input"
+              type="number"
+              min="1"
+              max="365"
+              formControlName="staleThresholdDays"
+            />
+            <span class="hint">Candidaturas sem atualização são destacadas no dashboard.</span>
+            <app-field-error [control]="form.controls.staleThresholdDays" />
+          </div>
+          <div class="field switch-field">
+            <label class="switch">
+              <input type="checkbox" formControlName="inAppNotifications" />
+              <span>Avisar sobre follow-ups ao abrir o app</span>
+            </label>
+            <span class="hint"
+              >Um aviso por dia, dentro do app. Nenhuma mensagem é enviada a terceiros.</span
+            >
+          </div>
+        </div>
+      </section>
+    </div>
+  </form>
+
+  <section class="card" aria-labelledby="theme-title">
+    <div class="card-header">
+      <h2 id="theme-title"><svg lucideIcon="sun"></svg>Aparência</h2>
+    </div>
+    <div class="card-body">
+      <div class="theme-options" role="radiogroup" aria-label="Tema">
+        @for (t of themeOptions; track t.value) {
+          <label class="radio-card theme-card">
+            <input
+              type="radio"
+              name="theme"
+              [value]="t.value"
+              [checked]="theme.preference() === t.value"
+              (change)="setTheme(t.value)"
+            />
+            <svg [lucideIcon]="t.icon"></svg>
+            <strong>{{ t.label }}</strong>
+          </label>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="storage-title">
+    <div class="card-header">
+      <h2 id="storage-title"><svg lucideIcon="hard-drive"></svg>Armazenamento</h2>
+    </div>
+    <div class="card-body stack">
+      <div class="storage-status">
+        <span class="storage-icon" [class.temp]="mode() === 'session'">
+          <svg [lucideIcon]="mode() === 'session' ? 'timer' : 'database'" [size]="18"></svg>
+        </span>
+        <div class="grow">
+          <strong>{{
+            mode() === 'session'
+              ? 'Modo temporário (sessionStorage)'
+              : backend() === 'server'
+                ? 'Banco de dados JSON (servidor local)'
+                : 'Armazenamento permanente (localStorage)'
+          }}</strong>
+          <p class="text-muted text-sm">
+            @if (mode() === 'session') {
+              Os dados desta aba são apagados quando ela é fechada. Seus dados permanentes não são
+              alterados.
+            } @else if (backend() === 'server') {
+              Todos os navegadores que abrem o JobTrack por este servidor usam os mesmos dados e se
+              atualizam sozinhos quando algo muda.
+            } @else {
+              Os dados ficam salvos só neste navegador, mesmo após fechar a aba ou reiniciar o
+              computador.
+            }
+          </p>
+          @if (mode() === 'local' && backend() === 'server' && serverInfo()?.file) {
+            <p class="text-sm db-file">
+              Arquivo: <code>{{ serverInfo()?.file }}</code>
+            </p>
+          }
+        </div>
+        <span class="badge badge-neutral">{{ sizeLabel() }}</span>
+      </div>
+
+      <div class="counts">
+        <div>
+          <strong>{{ counts().applications }}</strong><span>candidaturas</span>
+        </div>
+        <div>
+          <strong>{{ counts().companies }}</strong><span>empresas</span>
+        </div>
+        <div>
+          <strong>{{ counts().contacts }}</strong><span>contatos</span>
+        </div>
+        <div>
+          <strong>{{ counts().interactions }}</strong><span>interações</span>
+        </div>
+        <div>
+          <strong>{{ counts().followUps }}</strong><span>follow-ups</span>
+        </div>
+        <div>
+          <strong>{{ counts().templates }}</strong><span>modelos</span>
+        </div>
+      </div>
+
+      @if (!localAvailable) {
+        <div class="callout callout-warning">
+          <svg lucideIcon="triangle-exclamation-point"></svg>
+          <span
+            >O armazenamento local está bloqueado neste navegador (modo privado ou configurações de
+            privacidade). Os dados serão mantidos apenas enquanto a página estiver aberta.</span
+          >
+        </div>
+      }
+
+      @if (mode() === 'local') {
+        @if (backend() === 'server') {
+          @if (browserOnly() > 0) {
+            <div class="callout">
+              <svg lucideIcon="info"></svg>
+              <span
+                >Este navegador tem <strong>{{ browserOnly() }} registro(s)</strong> salvos só nele,
+                de antes do banco de dados JSON. Mescle para levá-los ao banco sem duplicar
+                nada.</span
+              >
+            </div>
+          }
+        } @else if (serverInfo()) {
+          <div class="callout callout-success">
+            <svg lucideIcon="database"></svg>
+            <span
+              >O <strong>banco de dados JSON</strong> está rodando. Use-o para ter os mesmos dados
+              em qualquer navegador deste computador.</span
+            >
+          </div>
+        } @else {
+          <div class="callout">
+            <svg lucideIcon="info"></svg>
+            <span
+              >Para usar os mesmos dados em mais de um navegador, inicie o banco de dados JSON com
+              <code>npm start</code> (ou <code>npm run app</code>) e abra o JobTrack pelo endereço
+              mostrado no terminal.</span
+            >
+          </div>
+        }
+      }
+
+      <div class="btn-group-wrap">
+        @if (mode() === 'local' && backend() === 'server') {
+          @if (browserOnly() > 0) {
+            <button type="button" class="btn" [disabled]="busy()" (click)="mergeBrowserData()">
+              <svg lucideIcon="arrow-right-left"></svg>Mesclar dados deste navegador
+            </button>
+          }
+          <button type="button" class="btn" [disabled]="busy()" (click)="useBrowser()">
+            <svg lucideIcon="hard-drive"></svg>Usar só este navegador
+          </button>
+        } @else if (mode() === 'local' && serverInfo()) {
+          <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="useDatabase()">
+            <svg lucideIcon="database"></svg>Usar banco de dados JSON
+          </button>
+        }
+        @if (mode() === 'local') {
+          <button
+            type="button"
+            class="btn"
+            [disabled]="busy()"
+            (click)="switchMode('session', false)"
+          >
+            <svg lucideIcon="timer"></svg>Modo temporário vazio
+          </button>
+          <button
+            type="button"
+            class="btn"
+            [disabled]="busy()"
+            (click)="switchMode('session', true)"
+          >
+            <svg lucideIcon="copy"></svg>Modo temporário com cópia
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="busy()"
+            (click)="switchMode('local', false)"
+          >
+            <svg lucideIcon="log-out"></svg>Sair do modo temporário
+          </button>
+          <button type="button" class="btn" [disabled]="busy()" (click)="switchMode('local', true)">
+            <svg lucideIcon="database"></svg>Salvar sessão permanentemente
+          </button>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="backup-title">
+    <div class="card-header">
+      <h2 id="backup-title"><svg lucideIcon="download"></svg>Backup e exportação</h2>
+    </div>
+    <div class="card-body">
+      <ul class="action-list">
+        <li>
+          <div>
+            <strong>Exportar backup (JSON)</strong>
+            <span
+              >Arquivo completo com todos os dados. Use para restaurar ou levar para outro
+              navegador.</span
+            >
+          </div>
+          <button type="button" class="btn" (click)="exportJson()">
+            <svg lucideIcon="file-braces"></svg>Exportar JSON
+          </button>
+        </li>
+        <li>
+          <div>
+            <strong>Importar backup</strong>
+            <span
+              >O arquivo é validado antes. Escolha entre mesclar (sem duplicar registros) ou
+              substituir.</span
+            >
+          </div>
+          <button type="button" class="btn" (click)="pickFile()">
+            <svg lucideIcon="upload"></svg>Importar JSON
+          </button>
+          <input
+            #fileInput
+            type="file"
+            accept=".json,application/json"
+            class="sr-only"
+            tabindex="-1"
+            aria-hidden="true"
+            (change)="onFile($event)"
+          />
+        </li>
+        <li>
+          <div>
+            <strong>Exportar candidaturas (CSV)</strong>
+            <span>Planilha compatível com Excel e Google Sheets.</span>
+          </div>
+          <button type="button" class="btn" (click)="exportCsv()">
+            <svg lucideIcon="file-spreadsheet"></svg>Exportar CSV
+          </button>
+        </li>
+        <li>
+          <div>
+            <strong>Dados de exemplo</strong>
+            <span>Adiciona candidaturas e recrutadores fictícios para explorar o app.</span>
+          </div>
+          <button type="button" class="btn" (click)="loadSample()">
+            <svg lucideIcon="wand-sparkles"></svg>Carregar exemplos
+          </button>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="shortcuts-title">
+    <div class="card-header">
+      <h2 id="shortcuts-title"><svg lucideIcon="keyboard"></svg>Atalhos de teclado</h2>
+    </div>
+    <div class="card-body">
+      <dl class="shortcuts">
+        <div>
+          <dt><span class="kbd">N</span></dt>
+          <dd>Nova candidatura</dd>
+        </div>
+        <div>
+          <dt>
+            <span class="kbd">/</span> ou <span class="kbd">Ctrl</span> + <span class="kbd">K</span>
+          </dt>
+          <dd>Busca global</dd>
+        </div>
+        <div>
+          <dt><span class="kbd">Esc</span></dt>
+          <dd>Fechar janelas e menus</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="card danger-zone" aria-labelledby="danger-title">
+    <div class="card-header">
+      <h2 id="danger-title"><svg lucideIcon="triangle-exclamation-point"></svg>Zona de perigo</h2>
+    </div>
+    <div class="card-body">
+      <ul class="action-list">
+        <li>
+          <div>
+            <strong>Apagar todos os dados</strong>
+            <span
+              >Remove tudo do
+              {{
+                mode() === 'session'
+                  ? 'armazenamento temporário'
+                  : backend() === 'server'
+                    ? 'banco de dados JSON (vale para todos os navegadores; fica um backup do dia em data/backups)'
+                    : 'armazenamento deste navegador'
+              }}. Não pode ser desfeito.</span
+            >
+          </div>
+          <button type="button" class="btn btn-danger" [disabled]="busy()" (click)="clearAll()">
+            <svg lucideIcon="trash"></svg>Apagar tudo
+          </button>
+        </li>
+      </ul>
+    </div>
+  </section>
+</div>

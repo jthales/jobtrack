@@ -1,0 +1,83 @@
+# See https://docs.github.com/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
+
+# =============================================================================
+# PERSONAL DATA — never commit
+# Your job search lives here. Keep this section at the top of the file.
+# =============================================================================
+
+# JobTrack JSON database and its daily backups (`npm start` / `npm run app`)
+/data/
+
+# Files exported by the app (backup, CSV, profile, rejection report)
+jobtrack-backup-*.json
+jobtrack-candidaturas-*.csv
+jobtrack-perfil*.json
+jobtrack-recusas-*.md
+
+# Resumes, cover letters and other personal documents
+/cv/
+/curriculo/
+/resume/
+*.pdf
+*.doc
+*.docx
+*.odt
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# AI assistants: local, per-user settings
+.claude/settings.local.json
+CLAUDE.local.md
+
+# =============================================================================
+# Build output and caches
+# =============================================================================
+/dist
+/tmp
+/out-tsc
+/bazel-out
+/.angular
+/coverage
+/.vitest
+.sass-cache/
+
+# Node
+/node_modules
+npm-debug.log*
+yarn-error.log*
+*.log
+
+# =============================================================================
+# Editors and operating systems
+# =============================================================================
+.idea/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# Visual Studio Code: only shared project settings are committed
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.history/*
+
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Misc
+/connect.lock
+/libpeerconnection.log
+testem.log
+/typings
+__screenshots__/

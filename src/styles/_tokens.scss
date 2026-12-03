@@ -1,0 +1,88 @@
+// Design tokens — light theme by default, dark theme through [data-theme='dark'].
+:root {
+  --font-sans:
+    'Inter', 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI Variable', 'Segoe UI',
+    Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --sidebar-width: 232px;
+  --topbar-height: 56px;
+
+  --bg: #f7f7f8;
+  --surface: #ffffff;
+  --surface-2: #f4f4f6;
+  --surface-hover: #f0f0f3;
+  --surface-active: #e9e9ee;
+  --border: #e6e6eb;
+  --border-strong: #d2d2da;
+  --text: #17171c;
+  --text-2: #4e4e5a;
+  --text-3: #85858f;
+  --text-inverse: #ffffff;
+
+  --primary: #5b5bd6;
+  --primary-hover: #4c4cc4;
+  --primary-soft: rgba(91, 91, 214, 0.1);
+  --primary-text: #4747b8;
+
+  --success: #1f9d5c;
+  --success-soft: rgba(31, 157, 92, 0.12);
+  --warning: #c27c0e;
+  --warning-soft: rgba(245, 166, 35, 0.16);
+  --danger: #dc3545;
+  --danger-soft: rgba(220, 53, 69, 0.1);
+  --info: #2f6fdf;
+  --info-soft: rgba(47, 111, 223, 0.1);
+
+  --shadow-sm: 0 1px 2px rgba(16, 16, 24, 0.05);
+  --shadow: 0 1px 3px rgba(16, 16, 24, 0.06), 0 1px 2px rgba(16, 16, 24, 0.04);
+  --shadow-md: 0 4px 12px rgba(16, 16, 24, 0.08), 0 1px 3px rgba(16, 16, 24, 0.06);
+  --shadow-lg: 0 16px 40px rgba(16, 16, 24, 0.14), 0 2px 8px rgba(16, 16, 24, 0.06);
+  --focus-ring: 0 0 0 3px rgba(91, 91, 214, 0.28);
+  --backdrop: rgba(15, 15, 20, 0.45);
+  --skeleton: #ececf1;
+  --skeleton-shine: #f6f6f9;
+}
+
+:root[data-theme='dark'] {
+  --bg: #0e0e11;
+  --surface: #16161a;
+  --surface-2: #1c1c21;
+  --surface-hover: #212127;
+  --surface-active: #2a2a31;
+  --border: #27272e;
+  --border-strong: #383842;
+  --text: #ededf0;
+  --text-2: #a8a8b3;
+  --text-3: #74747f;
+  --text-inverse: #ffffff;
+
+  --primary: #7376f2;
+  --primary-hover: #8487f5;
+  --primary-soft: rgba(115, 118, 242, 0.16);
+  --primary-text: #a3a5ff;
+
+  --success: #3dd68c;
+  --success-soft: rgba(61, 214, 140, 0.14);
+  --warning: #f5b84a;
+  --warning-soft: rgba(245, 184, 74, 0.14);
+  --danger: #ff6b76;
+  --danger-soft: rgba(255, 107, 118, 0.14);
+  --info: #6ea8ff;
+  --info-soft: rgba(110, 168, 255, 0.14);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.6);
+  --focus-ring: 0 0 0 3px rgba(115, 118, 242, 0.4);
+  --backdrop: rgba(0, 0, 0, 0.6);
+  --skeleton: #1f1f25;
+  --skeleton-shine: #2a2a31;
+}

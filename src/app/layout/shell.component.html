@@ -1,0 +1,213 @@
+<a class="skip-link" href="#main">Pular para o conteúdo</a>
+
+<div class="shell" [class.nav-open]="navOpen()">
+  <aside class="sidebar" id="sidebar" aria-label="Navegação principal">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"><svg lucideIcon="target" [size]="18"></svg></span>
+      <span class="brand-name">JobTrack</span>
+      <button
+        type="button"
+        class="btn btn-ghost btn-icon btn-sm close-nav"
+        (click)="navOpen.set(false)"
+        aria-label="Fechar menu"
+      >
+        <svg lucideIcon="x"></svg>
+      </button>
+    </div>
+
+    <nav class="nav">
+      @for (item of nav; track item.path) {
+        <a
+          class="nav-link"
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: !!item.exact }"
+          #rla="routerLinkActive"
+          [attr.aria-current]="rla.isActive ? 'page' : null"
+        >
+          <svg [lucideIcon]="item.icon"></svg>
+          <span class="grow">{{ item.label }}</span>
+          @if (item.badge && item.badge() > 0) {
+            <span
+              class="counter"
+              [class.counter-danger]="overdueCount() > 0"
+              [class.counter-warning]="overdueCount() === 0"
+              >{{ item.badge() }}</span
+            >
+          }
+        </a>
+      }
+    </nav>
+
+    <div class="sidebar-footer">
+      <a class="storage" routerLink="/settings" [class.session]="store.storageMode() === 'session'">
+        @if (store.storageMode() === 'session') {
+          <svg lucideIcon="timer"></svg>
+          <span>
+            <strong>Sessão temporária</strong>
+            <small>Apagado ao fechar a aba</small>
+          </span>
+        } @else if (store.storageBackend() === 'server') {
+          <svg lucideIcon="database"></svg>
+          <span>
+            <strong>Banco de dados JSON</strong>
+            <small>Compartilhado entre navegadores</small>
+          </span>
+        } @else {
+          <svg lucideIcon="hard-drive"></svg>
+          <span>
+            <strong>Salvo neste navegador</strong>
+            <small>Sem sincronização entre navegadores</small>
+          </span>
+        }
+      </a>
+    </div>
+  </aside>
+
+  @if (navOpen()) {
+    <div class="scrim" (click)="navOpen.set(false)" aria-hidden="true"></div>
+  }
+
+  <div class="main-col">
+    <header class="topbar">
+      <button
+        type="button"
+        class="btn btn-ghost btn-icon menu-btn"
+        (click)="navOpen.set(true)"
+        aria-label="Abrir menu"
+        aria-controls="sidebar"
+        [attr.aria-expanded]="navOpen()"
+      >
+        <svg lucideIcon="menu"></svg>
+      </button>
+      <app-global-search class="grow search-slot" />
+
+      <div class="topbar-actions">
+        <button
+          type="button"
+          class="btn btn-ghost btn-icon bell"
+          [cdkMenuTriggerFor]="notifications"
+          [attr.aria-label]="bellLabel()"
+        >
+          <svg [lucideIcon]="bellCount() ? 'bell-ring' : 'bell'"></svg>
+          @if (bellCount()) {
+            <span class="bell-dot" [class.warn]="overdueCount() === 0">{{
+              bellCount() > 9 ? '9+' : bellCount()
+            }}</span>
+          }
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-ghost btn-icon"
+          (click)="theme.toggle()"
+          [attr.aria-label]="theme.resolved() === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'"
+          [title]="theme.resolved() === 'dark' ? 'Tema claro' : 'Tema escuro'"
+        >
+          <svg [lucideIcon]="theme.resolved() === 'dark' ? 'sun' : 'moon'"></svg>
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-primary new-btn"
+          (click)="newApplication()"
+          title="Nova candidatura (N)"
+        >
+          <svg lucideIcon="plus"></svg><span class="hide-mobile">Nova candidatura</span>
+        </button>
+      </div>
+    </header>
+
+    @if (store.storageMode() === 'session') {
+      <div class="banner banner-warning" role="status">
+        <svg lucideIcon="timer"></svg>
+        <span
+          >Modo <strong>sessão temporária</strong>: os dados desta aba serão apagados ao
+          fechá-la.</span
+        >
+        <a routerLink="/settings">Alterar</a>
+      </div>
+    }
+    @if (store.status() === 'error') {
+      <div class="banner banner-danger" role="alert">
+        <svg lucideIcon="triangle-exclamation-point"></svg>
+        <span>{{ store.loadError() }} Para proteger seus dados, alterações estão bloqueadas.</span>
+        <button type="button" class="btn btn-sm" (click)="store.load()">Tentar novamente</button>
+        @if (store.storageBackend() === 'server') {
+          <button type="button" class="btn btn-sm btn-ghost" (click)="useBrowserStorage()">
+            Usar dados deste navegador
+          </button>
+        }
+      </div>
+    }
+
+    <main id="main" tabindex="-1">
+      <router-outlet />
+    </main>
+  </div>
+</div>
+
+<ng-template #notifications>
+  <div class="menu notif-menu" cdkMenu>
+    <div class="menu-label">Follow-ups que precisam de atenção</div>
+    @for (view of urgent().slice(0, 5); track view.followUp.id) {
+      <button
+        type="button"
+        class="menu-item notif"
+        cdkMenuItem
+        (cdkMenuItemTriggered)="openFollowUp(view)"
+      >
+        <span class="dot" [style.background]="stateMeta[view.state].color"></span>
+        <span class="grow">
+          <span class="truncate n-title">{{
+            view.contact?.fullName ?? view.application?.jobTitle ?? 'Follow-up'
+          }}</span>
+          <span class="truncate n-sub">
+            {{ view.companyName || 'Sem empresa' }} · {{ stateMeta[view.state].label }} ({{
+              view.followUp.dueDate | relativeDate: clock.today()
+            }})
+          </span>
+        </span>
+      </button>
+    } @empty {
+      <div class="notif-empty">
+        <svg lucideIcon="circle-check" [size]="18"></svg>
+        Nenhum follow-up atrasado ou para hoje.
+      </div>
+    }
+    <a class="menu-item" cdkMenuItem routerLink="/follow-ups"
+      ><svg lucideIcon="arrow-right"></svg>Ver todos os follow-ups</a
+    >
+
+    @if (withoutContactCount()) {
+      <div class="menu-separator"></div>
+      <div class="menu-label">Sem contato cadastrado · busque no LinkedIn</div>
+      @for (item of withoutContact().slice(0, 5); track item.application.id) {
+        <button
+          type="button"
+          class="menu-item notif"
+          cdkMenuItem
+          (cdkMenuItemTriggered)="openApplication(item.application.id)"
+        >
+          <span class="dot dot-warning"></span>
+          <span class="grow">
+            <span class="truncate n-title">{{ item.application.jobTitle }}</span>
+            <span class="truncate n-sub">
+              {{ item.companyName || 'Sem empresa' }} · procure um Talent Acquisition
+            </span>
+          </span>
+        </button>
+      }
+      <button
+        type="button"
+        class="menu-item"
+        cdkMenuItem
+        (cdkMenuItemTriggered)="openWithoutContact()"
+      >
+        <svg lucideIcon="user-round-search"></svg>Ver candidaturas sem contato ({{
+          withoutContactCount()
+        }})
+      </button>
+    }
+  </div>
+</ng-template>

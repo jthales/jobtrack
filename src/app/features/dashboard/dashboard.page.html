@@ -1,0 +1,509 @@
+<div class="page">
+  <header class="page-header">
+    <div class="page-title">
+      <h1>{{ greeting() }}</h1>
+      <span class="page-subtitle">{{ todayLabel() }}</span>
+    </div>
+    <div class="page-actions">
+      @if (store.hasData()) {
+        <button type="button" class="btn" (click)="recordInteraction()">
+          <svg lucideIcon="message-square-reply"></svg>Registrar interação
+        </button>
+      }
+      <button type="button" class="btn btn-primary" (click)="newApplication()">
+        <svg lucideIcon="plus"></svg>Nova candidatura
+      </button>
+    </div>
+  </header>
+
+  @if (store.status() === 'loading') {
+    <app-skeleton variant="cards" [count]="8" />
+    <div class="mt-4"><app-skeleton [count]="4" /></div>
+  } @else if (!store.applications().length) {
+    <section class="card welcome">
+      <app-empty-state
+        icon="target"
+        title="Organize sua busca por emprego em um só lugar"
+        description="Cadastre candidaturas, acompanhe o pipeline, registre conversas com recrutadores e nunca mais esqueça um follow-up."
+      >
+        <button type="button" class="btn btn-primary" (click)="newApplication()">
+          <svg lucideIcon="plus"></svg>Cadastrar primeira candidatura
+        </button>
+        <button type="button" class="btn" (click)="loadSample()">
+          <svg lucideIcon="wand-sparkles"></svg>Explorar com dados de exemplo
+        </button>
+      </app-empty-state>
+      <div class="welcome-grid">
+        <div class="feature">
+          <svg lucideIcon="square-kanban"></svg>
+          <div>
+            <strong>Pipeline visual</strong
+            ><span>Arraste candidaturas entre 12 etapas do processo.</span>
+          </div>
+        </div>
+        <div class="feature">
+          <svg lucideIcon="users"></svg>
+          <div>
+            <strong>Recrutadores</strong
+            ><span>Histórico de cada conversa e atalhos para LinkedIn e WhatsApp.</span>
+          </div>
+        </div>
+        <div class="feature">
+          <svg lucideIcon="bell-ring"></svg>
+          <div>
+            <strong>Follow-ups</strong
+            ><span>Sugestões em 3, 7 ou 14 dias e alertas de atrasos.</span>
+          </div>
+        </div>
+        <div class="feature">
+          <svg lucideIcon="shield-check"></svg>
+          <div>
+            <strong>Privado</strong
+            ><span
+              >Sem login: tudo fica salvo apenas neste navegador. Exporte backups quando
+              quiser.</span
+            >
+          </div>
+        </div>
+      </div>
+    </section>
+  } @else {
+    <!-- KPIs -->
+    <section class="kpis" aria-label="Indicadores">
+      <app-kpi-card
+        label="Candidaturas"
+        [value]="stats().total"
+        icon="briefcase-business"
+        color="#5b5bd6"
+        link="/applications"
+        [hint]="stats().archived ? stats().archived + ' arquivada(s)' : 'Total cadastrado'"
+      />
+      <app-kpi-card
+        label="Em andamento"
+        [value]="stats().inProgress"
+        icon="trending-up"
+        color="#0ea5e9"
+        link="/pipeline"
+        [hint]="stats().saved ? stats().saved + ' vaga(s) salva(s)' : 'Processos ativos'"
+      />
+      <app-kpi-card
+        label="Entrevistas"
+        [value]="stats().interviews"
+        icon="calendar-check"
+        color="#a855f7"
+        link="/pipeline"
+        hint="Em etapas de entrevista"
+      />
+      <app-kpi-card
+        label="Propostas"
+        [value]="stats().offers"
+        icon="gift"
+        color="#f59e0b"
+        hint="Recebidas no total"
+      />
+      <app-kpi-card
+        label="Finalizados"
+        [value]="stats().finished"
+        icon="flag"
+        color="#64748b"
+        [hint]="stats().hired + ' contratação(ões)'"
+      />
+      <app-kpi-card
+        label="Recusadas"
+        [value]="stats().rejected"
+        icon="circle-x"
+        color="#ef4444"
+        hint="Processos reprovados"
+      />
+      <app-kpi-card
+        label="Follow-ups pendentes"
+        [value]="stats().followUpsPending + stats().followUpsDueToday"
+        icon="clock"
+        color="#3b82f6"
+        link="/follow-ups"
+        [hint]="stats().followUpsDueToday + ' vence(m) hoje'"
+      />
+      <app-kpi-card
+        label="Follow-ups atrasados"
+        [value]="stats().followUpsOverdue"
+        icon="alarm-clock"
+        [color]="stats().followUpsOverdue ? '#ef4444' : '#22c55e'"
+        link="/follow-ups"
+        [hint]="stats().followUpsOverdue ? 'Precisam de atenção' : 'Tudo em dia'"
+      />
+    </section>
+
+    <!-- Priorities + insights -->
+    <section class="grid-main mt-4">
+      <div class="card">
+        <div class="card-header">
+          <h2><svg lucideIcon="zap"></svg>Ações prioritárias</h2>
+          <a routerLink="/follow-ups" class="text-sm">Ver follow-ups</a>
+        </div>
+        @if (!hasPriorities()) {
+          <app-empty-state
+            icon="circle-check"
+            [compact]="true"
+            title="Nada urgente por aqui"
+            description="Nenhum follow-up para hoje, recrutador aguardando retorno, candidatura sem contato ou processo parado."
+          />
+        } @else {
+          <div class="priorities">
+            @if (urgent().length) {
+              <h3 class="group-title">
+                Follow-ups para hoje e atrasados <span class="counter">{{ urgentTotal() }}</span>
+              </h3>
+              <ul class="list">
+                @for (view of urgent(); track view.followUp.id) {
+                  <li class="list-item">
+                    <span
+                      class="state-dot"
+                      [style.background]="stateMeta[view.state].color"
+                      [title]="stateMeta[view.state].label"
+                    ></span>
+                    <div class="list-item-main">
+                      <span class="title">
+                        {{ view.contact?.fullName ?? view.application?.jobTitle }}
+                        @if (view.companyName) {
+                          <span class="text-muted fw-500"> · {{ view.companyName }}</span>
+                        }
+                      </span>
+                      <span class="meta">
+                        <span [style.color]="stateMeta[view.state].color" class="fw-500">{{
+                          stateMeta[view.state].label
+                        }}</span>
+                        <span>{{ view.followUp.dueDate | relativeDate: clock.today() }}</span>
+                        @if (view.followUp.note) {
+                          <span class="truncate">{{ view.followUp.note }}</span>
+                        }
+                      </span>
+                    </div>
+                    <button type="button" class="btn btn-sm" (click)="complete(view)">
+                      <svg lucideIcon="check"></svg
+                      ><span class="hide-mobile">Marcar como realizado</span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+
+            @if (suggestions().length) {
+              <h3 class="group-title">Recrutadores para contatar</h3>
+              <ul class="list">
+                @for (s of suggestions(); track s.contact.id) {
+                  <li class="list-item">
+                    <app-avatar [name]="s.contact.fullName" [size]="28" />
+                    <div class="list-item-main">
+                      <a class="title row-link" [routerLink]="['/contacts', s.contact.id]">{{
+                        s.contact.fullName
+                      }}</a>
+                      <span class="meta">
+                        <span>{{ s.reason }}</span>
+                        <span>· sem interação há {{ s.daysSinceLastInteraction }} dias</span>
+                        <span class="badge" style="--badge-color: var(--primary)"
+                          >Sugestão: follow-up de {{ s.suggestedDays }} dias</span
+                        >
+                      </span>
+                    </div>
+                    <div class="row">
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-ghost btn-icon"
+                        (click)="messageFor(s)"
+                        title="Escrever mensagem"
+                        aria-label="Escrever mensagem"
+                      >
+                        <svg lucideIcon="message-square-text"></svg>
+                      </button>
+                      <button type="button" class="btn btn-sm" (click)="scheduleFor(s)">
+                        <svg lucideIcon="calendar-plus"></svg
+                        ><span class="hide-mobile">Agendar</span>
+                      </button>
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
+
+            @if (withoutContact().length) {
+              <h3 class="group-title">
+                Candidaturas sem contato cadastrado
+                <span class="counter">{{ withoutContactTotal() }}</span>
+                @if (withoutContactTotal() > withoutContact().length) {
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-ghost see-all"
+                    (click)="showAllWithoutContact()"
+                  >
+                    Ver todas
+                  </button>
+                }
+              </h3>
+              <p class="group-hint">
+                Busque no LinkedIn alguém de Talent Acquisition (ou recrutador) da empresa para
+                pedir um retorno sobre a vaga.
+              </p>
+              <ul class="list">
+                @for (item of withoutContact(); track item.application.id) {
+                  <li class="list-item">
+                    <span class="no-contact-icon" aria-hidden="true"
+                      ><svg lucideIcon="user-round-search"></svg
+                    ></span>
+                    <div class="list-item-main">
+                      <a
+                        class="title row-link"
+                        [routerLink]="['/applications', item.application.id]"
+                        >{{ item.application.jobTitle }}</a
+                      >
+                      <span class="meta">
+                        <span>{{ item.companyName }}</span>
+                        <span
+                          >·
+                          {{
+                            item.days === 0
+                              ? 'candidatura de hoje'
+                              : 'candidatura há ' + item.days + ' dia(s)'
+                          }}</span
+                        >
+                      </span>
+                    </div>
+                    <div class="row">
+                      @if (item.searchUrl) {
+                        <a
+                          class="btn btn-sm"
+                          [href]="item.searchUrl"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          [attr.aria-label]="
+                            'Buscar Talent Acquisition da ' + item.companyName + ' no LinkedIn'
+                          "
+                          title="Buscar Talent Acquisition / recrutador no LinkedIn"
+                        >
+                          <svg lucideIcon="search"></svg
+                          ><span class="hide-mobile">Buscar no LinkedIn</span>
+                        </a>
+                      }
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-ghost btn-icon"
+                        (click)="addContact(item)"
+                        title="Cadastrar ou vincular contato"
+                        [attr.aria-label]="
+                          'Cadastrar contato para ' +
+                          item.application.jobTitle +
+                          ' na ' +
+                          item.companyName
+                        "
+                      >
+                        <svg lucideIcon="user-plus"></svg>
+                      </button>
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
+
+            @if (stale().length) {
+              <h3 class="group-title">Processos sem atualização</h3>
+              <ul class="list">
+                @for (item of stale(); track item.application.id) {
+                  <li class="list-item">
+                    <span class="days" [class.hot]="item.days >= 30">{{ item.days }}d</span>
+                    <div class="list-item-main">
+                      <a
+                        class="title row-link"
+                        [routerLink]="['/applications', item.application.id]"
+                        >{{ item.application.jobTitle }}</a
+                      >
+                      <span class="meta">
+                        <span>{{ store.companyName(item.application.companyId) }}</span>
+                        <span>· sem atualização há {{ item.days }} dias</span>
+                      </span>
+                    </div>
+                    <app-status-badge [status]="item.application.status" [short]="true" />
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="stack">
+        <div class="card insight">
+          <span class="insight-icon"><svg lucideIcon="hourglass"></svg></span>
+          <div>
+            <span class="insight-label">Tempo médio até a resposta</span>
+            <strong>{{
+              stats().avgResponseDays === null ? '—' : stats().avgResponseDays + ' dias'
+            }}</strong>
+            <span class="insight-hint">Entre a candidatura e o primeiro retorno</span>
+          </div>
+        </div>
+        <div class="card insight">
+          <span class="insight-icon"><svg lucideIcon="message-square-reply"></svg></span>
+          <div>
+            <span class="insight-label">Taxa de resposta das empresas</span>
+            <strong>{{ stats().responseRate === null ? '—' : stats().responseRate + '%' }}</strong>
+            <span class="insight-hint">Candidaturas que avançaram ou tiveram retorno</span>
+          </div>
+        </div>
+        <div class="card insight">
+          <span class="insight-icon"><svg lucideIcon="users"></svg></span>
+          <div>
+            <span class="insight-label">Recrutadores que responderam</span>
+            <strong
+              >{{ stats().recruiters.responded }} de {{ stats().recruiters.contacted }}</strong
+            >
+            <span class="insight-hint">{{
+              stats().recruiters.rate === null
+                ? 'Registre interações para medir'
+                : stats().recruiters.rate + '% de taxa de resposta'
+            }}</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Charts -->
+    <section class="grid-2 mt-4" aria-label="Gráficos">
+      <div class="card">
+        <div class="card-header"><h2>Candidaturas por status</h2></div>
+        <div class="card-body">
+          <app-chart
+            type="bar"
+            [data]="statusChart()"
+            [options]="statusOptions"
+            [height]="280"
+            ariaLabel="Gráfico de candidaturas por status"
+          />
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2>Por plataforma de origem</h2></div>
+        <div class="card-body">
+          <app-chart
+            type="doughnut"
+            [data]="platformChart()"
+            [options]="platformOptions"
+            [height]="280"
+            ariaLabel="Gráfico de candidaturas por plataforma"
+          />
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h2>Evolução ao longo do tempo</h2>
+          <span class="card-subtitle">Últimas 12 semanas</span>
+        </div>
+        <div class="card-body">
+          <app-chart
+            type="line"
+            [data]="timeChart()"
+            [options]="timeOptions"
+            [height]="260"
+            ariaLabel="Gráfico de candidaturas por semana"
+          />
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h2>Taxa de conversão</h2>
+          <span class="card-subtitle">Candidatura → entrevista → proposta</span>
+        </div>
+        <div class="card-body">
+          <app-chart
+            type="bar"
+            [data]="funnelChart()"
+            [options]="funnelOptions"
+            [height]="260"
+            ariaLabel="Funil de conversão"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- Rankings -->
+    <section class="grid-2 mt-4">
+      <div class="card">
+        <div class="card-header">
+          <h2><svg lucideIcon="award"></svg>Plataformas que geram mais respostas</h2>
+        </div>
+        @if (stats().platformRanking.length) {
+          <div class="table-wrap flat">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th scope="col">Plataforma</th>
+                  <th scope="col">Candidaturas</th>
+                  <th scope="col">Respostas</th>
+                  <th scope="col">Entrevistas</th>
+                  <th scope="col">Taxa</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of stats().platformRanking; track item.label; let i = $index) {
+                  <tr>
+                    <td class="fw-500">
+                      <span class="rank">{{ i + 1 }}</span>{{ item.label }}
+                    </td>
+                    <td>{{ item.applications }}</td>
+                    <td>{{ item.responses }}</td>
+                    <td>{{ item.interviews }}</td>
+                    <td>
+                      <div class="rate">
+                        <span class="bar"><span [style.width.%]="item.rate"></span></span
+                        >{{ item.rate }}%
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <app-empty-state
+            icon="award"
+            [compact]="true"
+            title="Sem dados ainda"
+            description="Envie candidaturas para comparar plataformas."
+          />
+        }
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h2><svg lucideIcon="message-square-reply"></svg>Recrutadores mais responsivos</h2>
+        </div>
+        @if (stats().recruiters.topResponsive.length) {
+          <ul class="list">
+            @for (item of stats().recruiters.topResponsive; track item.contact.id) {
+              <li class="list-item">
+                <app-avatar [name]="item.contact.fullName" [size]="28" />
+                <div class="list-item-main">
+                  <a class="title row-link" [routerLink]="['/contacts', item.contact.id]">{{
+                    item.contact.fullName
+                  }}</a>
+                  <span class="meta">{{
+                    store.companyName(item.contact.companyId) || 'Sem empresa'
+                  }}</span>
+                </div>
+                <span
+                  class="badge"
+                  [style.--badge-color]="relationshipMeta[item.contact.relationshipStatus].color"
+                  >{{ item.responses }} resposta(s)</span
+                >
+              </li>
+            }
+          </ul>
+        } @else {
+          <app-empty-state
+            icon="users"
+            [compact]="true"
+            title="Nenhuma resposta registrada"
+            description="Registre interações como “Resposta recebida” para acompanhar quem responde."
+          />
+        }
+      </div>
+    </section>
+  }
+</div>

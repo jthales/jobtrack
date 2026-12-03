@@ -1,0 +1,580 @@
+<div class="page">
+  @if (store.status() === 'loading') {
+    <div class="card" style="padding: 24px">
+      <span class="skeleton" style="height: 24px; width: 40%"></span>
+    </div>
+  } @else if (app(); as app) {
+    <nav class="breadcrumb" aria-label="Navegação estrutural">
+      <a routerLink="/applications"><svg lucideIcon="chevron-left"></svg>Candidaturas</a>
+      <span aria-hidden="true">/</span>
+      <span class="truncate">{{ companyName() }}</span>
+    </nav>
+
+    <header class="hero card">
+      <div class="hero-main">
+        <app-avatar [name]="companyName()" [size]="48" [square]="true" />
+        <div class="grow">
+          <div class="hero-company">{{ companyName() }}</div>
+          <h1 class="hero-title">{{ app.jobTitle }}</h1>
+          <div class="hero-meta">
+            <app-status-badge [status]="app.status" />
+            <app-priority [priority]="app.priority" [showLabel]="true" />
+            @if (app.appliedAt) {
+              <span class="meta-item"
+                ><svg lucideIcon="send"></svg>Candidatura em {{ app.appliedAt | appDate }}</span
+              >
+            }
+            @if (staleDays() !== null) {
+              <span class="meta-item" [class.text-warning]="isStale()">
+                <svg lucideIcon="hourglass"></svg
+                >{{
+                  staleDays() === 0
+                    ? 'Atualizada hoje'
+                    : 'Sem atualização há ' + staleDays() + ' dia(s)'
+                }}
+              </span>
+            }
+            @if (app.archived) {
+              <span class="badge badge-neutral"><svg lucideIcon="archive"></svg>Arquivada</span>
+            }
+          </div>
+        </div>
+        <div class="hero-actions">
+          <button type="button" class="btn" (click)="compose()">
+            <svg lucideIcon="message-square-text"></svg><span class="hide-mobile">Mensagem</span>
+          </button>
+          <button type="button" class="btn" (click)="recordInteraction()">
+            <svg lucideIcon="message-square-reply"></svg
+            ><span class="hide-mobile">Registrar interação</span>
+          </button>
+          <button type="button" class="btn" (click)="edit()">
+            <svg lucideIcon="pencil"></svg><span class="hide-mobile">Editar</span>
+          </button>
+          <app-application-actions-menu [application]="app" />
+        </div>
+      </div>
+
+      @if (cycle(); as cycle) {
+        <ol class="cycle" aria-label="Ciclo do processo seletivo">
+          @for (step of cycle.steps; track step.status; let i = $index) {
+            <li class="cycle-step" [attr.data-state]="step.state">
+              <button
+                type="button"
+                (click)="changeStatus(step.status)"
+                [attr.aria-current]="step.state === 'current' ? 'step' : null"
+                [title]="'Mover para ' + statusLabel(step.status)"
+              >
+                <span class="cycle-dot" aria-hidden="true">
+                  @switch (step.state) {
+                    @case ('done') {
+                      <svg lucideIcon="check"></svg>
+                    }
+                    @case ('stopped') {
+                      <svg lucideIcon="x"></svg>
+                    }
+                    @default {
+                      {{ i + 1 }}
+                    }
+                  }
+                </span>
+                <span class="cycle-label">{{ step.label }}</span>
+              </button>
+            </li>
+          }
+        </ol>
+        @if (cycle.closed) {
+          <div class="callout callout-danger cycle-note">
+            <svg lucideIcon="circle-x"></svg>
+            <span>
+              <strong>{{ statusLabel(app.status) }}</strong>
+              @if (cycle.stoppedAt) {
+                na etapa <strong>{{ cycle.stoppedAt }}</strong>.
+              }
+              @if (app.status === 'rejected') {
+                Peça um feedback aos contatos para entender o motivo.
+              }
+            </span>
+            @if (app.status === 'rejected' && contacts().length) {
+              <button type="button" class="btn btn-sm" (click)="askFeedback()">
+                <svg lucideIcon="message-circle-question-mark"></svg>Pedir feedback
+              </button>
+            }
+          </div>
+        }
+      }
+
+      <div class="hero-controls">
+        <div class="field">
+          <label for="d-status">Etapa do processo</label>
+          <select
+            id="d-status"
+            class="select"
+            [value]="app.status"
+            (change)="changeStatus(value($event))"
+          >
+            @for (s of statusOptions; track s.value) {
+              <option [value]="s.value" [selected]="s.value === app.status">{{ s.label }}</option>
+            }
+          </select>
+        </div>
+        @if (nextStatus(); as next) {
+          <button type="button" class="btn advance" (click)="changeStatus(next)">
+            Avançar para {{ statusLabel(next) }}<svg lucideIcon="arrow-right"></svg>
+          </button>
+        }
+        <div class="field">
+          <label for="d-priority">Prioridade</label>
+          <select
+            id="d-priority"
+            class="select"
+            [value]="app.priority"
+            (change)="setPriority(value($event))"
+          >
+            @for (p of priorityOptions; track p.value) {
+              <option [value]="p.value" [selected]="p.value === app.priority">{{ p.label }}</option>
+            }
+          </select>
+        </div>
+      </div>
+    </header>
+
+    <div class="detail-layout mt-4">
+      <!-- Main column -->
+      <div class="stack">
+        @if (app.status === 'rejected') {
+          <section class="card" aria-labelledby="rejection-title">
+            <div class="card-header">
+              <h2 id="rejection-title"><svg lucideIcon="lightbulb"></svg>Motivo da recusa</h2>
+              @if (app.rejection) {
+                <button type="button" class="btn btn-sm" (click)="recordRejection()">
+                  <svg lucideIcon="pencil"></svg>Editar
+                </button>
+              }
+            </div>
+            @if (app.rejection; as rejection) {
+              <div class="card-body stack rejection">
+                <div class="row row-wrap">
+                  <span
+                    class="badge"
+                    [style.--badge-color]="feedbackMeta[rejection.feedbackStatus].color"
+                    >{{ feedbackMeta[rejection.feedbackStatus].label }}</span
+                  >
+                  @if (rejection.feedbackAt) {
+                    <span class="text-sm text-muted">em {{ rejection.feedbackAt | appDate }}</span>
+                  }
+                </div>
+                @if (rejection.reasons.length) {
+                  <div class="tag-list">
+                    @for (reason of rejection.reasons; track reason) {
+                      <span class="tag">{{ reasonLabel(reason) }}</span>
+                    }
+                  </div>
+                }
+                @if (rejection.feedback) {
+                  <div>
+                    <span class="field-label">O que a empresa disse</span>
+                    <blockquote class="pre-wrap">{{ rejection.feedback }}</blockquote>
+                  </div>
+                }
+                @if (rejection.lessons) {
+                  <div>
+                    <span class="field-label">Minha análise</span>
+                    <p class="pre-wrap text-secondary">{{ rejection.lessons }}</p>
+                  </div>
+                }
+                @if (rejection.feedbackStatus === 'pending' && contacts().length) {
+                  <div>
+                    <button type="button" class="btn btn-sm" (click)="askFeedback()">
+                      <svg lucideIcon="message-circle-question-mark"></svg>Pedir feedback
+                    </button>
+                  </div>
+                }
+              </div>
+            } @else {
+              <app-empty-state
+                icon="lightbulb"
+                [compact]="true"
+                title="Por que não seguiu?"
+                description="Registre os motivos e o feedback da empresa. Os padrões aparecem em Recusas e aprendizados."
+              >
+                <button type="button" class="btn btn-sm btn-primary" (click)="recordRejection()">
+                  <svg lucideIcon="pencil"></svg>Registrar motivo
+                </button>
+              </app-empty-state>
+            }
+          </section>
+        }
+        <section class="card" aria-labelledby="timeline-title">
+          <div class="card-header">
+            <h2 id="timeline-title"><svg lucideIcon="calendar-clock"></svg>Histórico</h2>
+            <div class="row">
+              <button type="button" class="btn btn-sm" (click)="addEvent('interview')">
+                <svg lucideIcon="notebook-pen"></svg
+                ><span class="hide-mobile">Anotação de entrevista</span>
+              </button>
+              <button type="button" class="btn btn-sm" (click)="addEvent('manual')">
+                <svg lucideIcon="plus"></svg>Evento
+              </button>
+            </div>
+          </div>
+          @if (timeline().length) {
+            <ol class="timeline">
+              @for (item of timeline(); track item.id) {
+                <li
+                  class="t-item"
+                  [class.t-interaction]="item.source === 'interaction'"
+                  [class.t-interview]="item.event?.kind === 'interview'"
+                >
+                  <span class="t-icon" [style.--t-color]="item.color ?? 'var(--primary)'"
+                    ><svg [lucideIcon]="item.icon"></svg
+                  ></span>
+                  <div class="t-body">
+                    <div class="t-head">
+                      <span class="t-date">{{ item.date | appDate: 'short' }}</span>
+                      <span class="t-title">{{ item.title }}</span>
+                      @if (contactName(item.contactId); as name) {
+                        <a class="t-contact" [routerLink]="['/contacts', item.contactId]">{{
+                          name
+                        }}</a>
+                      }
+                      <span class="t-actions">
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-icon btn-sm"
+                          (click)="editItem(item)"
+                          [attr.aria-label]="'Editar: ' + item.title"
+                          title="Editar"
+                        >
+                          <svg lucideIcon="pencil"></svg>
+                        </button>
+                        @if (item.canDelete) {
+                          <button
+                            type="button"
+                            class="btn btn-ghost btn-icon btn-sm"
+                            (click)="deleteItem(item)"
+                            [attr.aria-label]="'Excluir: ' + item.title"
+                            title="Excluir"
+                          >
+                            <svg lucideIcon="trash"></svg>
+                          </button>
+                        }
+                      </span>
+                    </div>
+                    @if (item.notes) {
+                      <p class="t-notes pre-wrap">{{ item.notes }}</p>
+                    }
+                  </div>
+                </li>
+              }
+            </ol>
+          } @else {
+            <app-empty-state icon="calendar-clock" [compact]="true" title="Sem eventos ainda" />
+          }
+        </section>
+
+        @if (app.description) {
+          <section class="card">
+            <div class="card-header">
+              <h2><svg lucideIcon="file-text"></svg>Descrição da vaga</h2>
+            </div>
+            <div class="card-body description pre-wrap">{{ app.description }}</div>
+          </section>
+        }
+      </div>
+
+      <!-- Side column -->
+      <aside class="stack">
+        <section class="card" aria-labelledby="contacts-title">
+          <div class="card-header">
+            <h2 id="contacts-title">
+              <svg lucideIcon="users"></svg>Contatos
+              <span class="counter">{{ contacts().length }}</span>
+            </h2>
+            <button type="button" class="btn btn-sm" (click)="linkContacts()">
+              <svg lucideIcon="user-plus"></svg>Vincular
+            </button>
+          </div>
+          @if (contacts().length) {
+            <ul class="list">
+              @for (c of contacts(); track c.id) {
+                <li class="list-item contact">
+                  <app-avatar [name]="c.fullName" [size]="30" />
+                  <div class="list-item-main">
+                    <a class="title row-link" [routerLink]="['/contacts', c.id]">{{
+                      c.fullName
+                    }}</a>
+                    <span class="meta">{{ contactType(c) }}</span>
+                    @let status = outreach(c.id);
+                    <div class="outreach">
+                      <span
+                        class="outreach-dot"
+                        [style.background]="outreachMeta[status].color"
+                        aria-hidden="true"
+                      ></span>
+                      <label class="sr-only" [for]="'outreach-' + c.id"
+                        >Status do contato com {{ c.fullName }}</label
+                      >
+                      <select
+                        [id]="'outreach-' + c.id"
+                        class="select select-sm"
+                        [value]="status"
+                        [title]="outreachMeta[status].description"
+                        (change)="setOutreach(c, value($event))"
+                      >
+                        @for (o of outreachOptions; track o.value) {
+                          <option [value]="o.value" [selected]="o.value === status">
+                            {{ o.label }}
+                          </option>
+                        }
+                      </select>
+                    </div>
+                    <div class="contact-actions">
+                      <app-contact-links [contact]="c" />
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-icon btn-sm"
+                        (click)="askFeedback(c.id)"
+                        title="Pedir feedback"
+                        [attr.aria-label]="'Pedir feedback para ' + c.fullName"
+                      >
+                        <svg lucideIcon="message-circle-question-mark"></svg>
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-icon btn-sm"
+                        (click)="compose(c.id)"
+                        title="Escrever mensagem"
+                        [attr.aria-label]="'Escrever mensagem para ' + c.fullName"
+                      >
+                        <svg lucideIcon="message-square-text"></svg>
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-icon btn-sm"
+                        (click)="recordInteraction(c.id)"
+                        title="Registrar interação"
+                        [attr.aria-label]="'Registrar interação com ' + c.fullName"
+                      >
+                        <svg lucideIcon="message-square-reply"></svg>
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-icon btn-sm"
+                        (click)="scheduleFollowUp(c.id)"
+                        title="Agendar follow-up"
+                        [attr.aria-label]="'Agendar follow-up com ' + c.fullName"
+                      >
+                        <svg lucideIcon="calendar-plus"></svg>
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-ghost btn-icon btn-sm"
+                        (click)="unlink(c)"
+                        title="Desvincular"
+                        [attr.aria-label]="'Desvincular ' + c.fullName"
+                      >
+                        <svg lucideIcon="link-off"></svg>
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              }
+            </ul>
+          } @else {
+            @if (needsContact()) {
+              <div class="callout callout-warning no-contact" role="status">
+                <svg lucideIcon="user-round-search"></svg>
+                <div>
+                  <strong>Nenhum contato cadastrado para esta vaga.</strong>
+                  Busque no LinkedIn alguém de Talent Acquisition (ou recrutador) da
+                  {{ companyName() }} para pedir um retorno sobre o processo.
+                </div>
+              </div>
+            }
+            <app-empty-state
+              icon="users"
+              [compact]="true"
+              title="Nenhum contato vinculado"
+              description="Encontre quem está recrutando para esta vaga e acompanhe cada abordagem até conseguir um feedback."
+            >
+              @if (recruiterSearchUrl(); as url) {
+                <a
+                  class="btn btn-sm"
+                  [href]="url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Abre a busca de pessoas do LinkedIn com Talent Acquisition e recrutadores da empresa"
+                >
+                  <svg lucideIcon="search"></svg>Buscar no LinkedIn
+                </a>
+              }
+              <button type="button" class="btn btn-sm btn-primary" (click)="linkContacts()">
+                <svg lucideIcon="user-plus"></svg>Vincular contato
+              </button>
+            </app-empty-state>
+          }
+        </section>
+
+        <section class="card" aria-labelledby="fu-title">
+          <div class="card-header">
+            <h2 id="fu-title"><svg lucideIcon="bell-ring"></svg>Follow-ups</h2>
+            <button type="button" class="btn btn-sm" (click)="scheduleFollowUp()">
+              <svg lucideIcon="calendar-plus"></svg>Agendar
+            </button>
+          </div>
+          @if (openFollowUps().length) {
+            <ul class="list">
+              @for (v of openFollowUps(); track v.followUp.id) {
+                <li class="list-item fu-item">
+                  <span class="fu-dot" [style.background]="stateMeta[v.state].color"></span>
+                  <div class="list-item-main">
+                    <span class="title"
+                      >{{ v.followUp.dueDate | appDate }}
+                      <span class="text-muted fw-500"
+                        >· {{ v.followUp.dueDate | relativeDate: clock.today() }}</span
+                      ></span
+                    >
+                    <span class="meta">
+                      <span [style.color]="stateMeta[v.state].color">{{
+                        stateMeta[v.state].label
+                      }}</span>
+                      @if (v.contact) {
+                        <span>· {{ v.contact.fullName }}</span>
+                      }
+                    </span>
+                    @if (v.followUp.note) {
+                      <span class="text-sm text-secondary">{{ v.followUp.note }}</span>
+                    }
+                    <div class="row mt-2">
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-primary"
+                        (click)="followUpActions.complete(v.followUp.id)"
+                      >
+                        <svg lucideIcon="check"></svg>Marcar como realizado
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-ghost btn-icon"
+                        (click)="followUpActions.edit(v.followUp.id)"
+                        aria-label="Editar follow-up"
+                        title="Editar"
+                      >
+                        <svg lucideIcon="pencil"></svg>
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-ghost btn-icon"
+                        (click)="followUpActions.remove(v.followUp.id)"
+                        aria-label="Excluir follow-up"
+                        title="Excluir"
+                      >
+                        <svg lucideIcon="trash"></svg>
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              }
+            </ul>
+          } @else {
+            <app-empty-state
+              icon="calendar-check"
+              [compact]="true"
+              title="Nenhum follow-up pendente"
+            />
+          }
+          @if (doneFollowUps().length) {
+            <details class="done">
+              <summary>{{ doneFollowUps().length }} concluído(s)</summary>
+              <ul class="list">
+                @for (v of doneFollowUps(); track v.followUp.id) {
+                  <li class="list-item">
+                    <svg lucideIcon="circle-check" class="text-success"></svg>
+                    <span class="grow text-sm"
+                      >{{ v.followUp.dueDate | appDate }}
+                      @if (v.contact) {
+                        · {{ v.contact.fullName }}
+                      }
+                    </span>
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-sm"
+                      (click)="followUpActions.reopen(v.followUp.id)"
+                    >
+                      Reabrir
+                    </button>
+                  </li>
+                }
+              </ul>
+            </details>
+          }
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2><svg lucideIcon="info"></svg>Detalhes</h2>
+          </div>
+          <div class="card-body">
+            <dl class="dl">
+              @for (d of details(); track d.label) {
+                <dt>{{ d.label }}</dt>
+                <dd>{{ d.value }}</dd>
+              }
+              <dt>Faixa salarial</dt>
+              <dd>{{ app.salaryMin | salaryRange: app.salaryMax : app.currency }}</dd>
+              <dt>Última interação</dt>
+              <dd>{{ app.lastInteractionAt | appDate }}</dd>
+              <dt>Primeira resposta</dt>
+              <dd>{{ app.firstResponseAt | appDate }}</dd>
+              @if (app.techStack.length) {
+                <dt>Stack</dt>
+                <dd>
+                  <div class="tag-list">
+                    @for (t of app.techStack; track t) {
+                      <span class="tag">{{ t }}</span>
+                    }
+                  </div>
+                </dd>
+              }
+            </dl>
+            @if (jobUrl() || trackingUrl()) {
+              <div class="links mt-4">
+                @if (jobUrl(); as url) {
+                  <a class="btn btn-sm" [href]="url" target="_blank" rel="noopener noreferrer"
+                    ><svg lucideIcon="external-link"></svg>Ver vaga</a
+                  >
+                }
+                @if (trackingUrl(); as url) {
+                  <a class="btn btn-sm" [href]="url" target="_blank" rel="noopener noreferrer"
+                    ><svg lucideIcon="external-link"></svg>Acompanhar candidatura</a
+                  >
+                }
+              </div>
+            }
+          </div>
+        </section>
+
+        @if (app.notes) {
+          <section class="card">
+            <div class="card-header">
+              <h2><svg lucideIcon="sticky-note"></svg>Observações</h2>
+            </div>
+            <div class="card-body pre-wrap text-secondary">{{ app.notes }}</div>
+          </section>
+        }
+      </aside>
+    </div>
+  } @else {
+    <div class="card">
+      <app-empty-state
+        icon="circle-question-mark"
+        title="Candidatura não encontrada"
+        description="Ela pode ter sido excluída ou o link está incorreto."
+      >
+        <button type="button" class="btn" (click)="back()">
+          <svg lucideIcon="chevron-left"></svg>Voltar para candidaturas
+        </button>
+      </app-empty-state>
+    </div>
+  }
+</div>
